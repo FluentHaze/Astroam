@@ -146,3 +146,34 @@ test('reduced motion disables decorative meteors', async ({ page }) => {
   ).toBeEnabled();
   await expect(page.locator('.meteor-layer')).toHaveCount(1);
 });
+
+test('operation guide enters and restores keyboard focus without closing the selected body', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: '操作指南', exact: true });
+  const guide = page.getByRole('region', { name: '操作指南', exact: true });
+  const close = guide.getByRole('button', { name: '关闭操作指南' });
+  const earth = page.getByRole('heading', { name: '地球', exact: true });
+
+  await expect(earth).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(guide).toBeVisible();
+  await expect(close).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('Escape');
+  await expect(guide).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(earth).toBeVisible();
+
+  await page.keyboard.press('Space');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(guide).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect(earth).toBeVisible();
+});

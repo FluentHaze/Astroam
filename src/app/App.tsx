@@ -2,7 +2,9 @@ import {
   Component,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -61,17 +63,26 @@ export default function App() {
   const meteors = useExplorer((state) => state.meteors);
   const reducedMotion = useReducedMotion();
   const [help, setHelp] = useState(false);
+  const helpTrigger = useRef<HTMLButtonElement>(null);
+  const helpClose = useRef<HTMLButtonElement>(null);
+  const closeHelp = useCallback(() => {
+    setHelp(false);
+    helpTrigger.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (help) helpClose.current?.focus();
+  }, [help]);
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (help) setHelp(false);
+      if (help) closeHelp();
       else if (useExplorer.getState().selected)
         useExplorer.getState().select(null);
       else useExplorer.getState().releaseCamera();
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [help]);
+  }, [help, closeHelp]);
 
   return (
     <div className="app-shell">
@@ -107,9 +118,11 @@ export default function App() {
           </span>
         </div>
         <button
+          ref={helpTrigger}
           className="help-button"
-          onClick={() => setHelp((value) => !value)}
+          onClick={() => (help ? closeHelp() : setHelp(true))}
           aria-expanded={help}
+          aria-controls={help ? 'operation-guide' : undefined}
         >
           <HelpCircle size={17} />
           <span>操作指南</span>
@@ -222,15 +235,17 @@ export default function App() {
         )}
         {help && (
           <section
+            id="operation-guide"
             className="help-panel panel"
             aria-label="操作指南"
           >
             <div className="section-heading">
               <span>开始你的探索</span>
               <button
+                ref={helpClose}
                 className="icon-button"
                 aria-label="关闭操作指南"
-                onClick={() => setHelp(false)}
+                onClick={closeHelp}
               >
                 <X size={17} />
               </button>
