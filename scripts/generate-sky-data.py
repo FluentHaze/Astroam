@@ -21,9 +21,10 @@ for row in read(sys.argv[1]):
     if hr in excluded or not row.get('vmag') or not row.get('ra') or not row.get('dec'):
         continue
     mag=float(row['vmag'])
-    if mag>4.8 and hr not in required:
+    if mag>6.0 and hr not in required:
         continue
-    stars.append([hr,round(float(row['ra']),5),round(float(row['dec']),5),mag,row.get('alt_name','') or ''])
+    bv = float(row['bv_color']) if row.get('bv_color') and not row.get('bv_uncert') else None
+    stars.append([hr,round(float(row['ra']),5),round(float(row['dec']),5),mag,row.get('alt_name','') or '',bv])
 assert required <= {s[0] for s in stars}, required-{s[0] for s in stars}
 targets = {31,33,51,81,82,101,104}
 galaxies=[]

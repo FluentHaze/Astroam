@@ -8,6 +8,7 @@ export type SkyStar = Coordinates & {
   name: string;
   english: string;
   mag: number;
+  bv: number | null;
   kind: 'star';
 };
 export type SkyGalaxy = Coordinates & {
@@ -84,12 +85,13 @@ const names: Record<number, [string, string]> = {
   3982: ['轩辕十四', 'Regulus'],
 };
 export const SKY_STARS: SkyStar[] = stars.map((row) => {
-  const [hr, ra, dec, mag, bayer] = row as [
+  const [hr, ra, dec, mag, bayer, bv] = row as [
     number,
     number,
     number,
     number,
     string,
+    number | null,
   ];
   return {
     id: `HR ${hr}`,
@@ -97,6 +99,7 @@ export const SKY_STARS: SkyStar[] = stars.map((row) => {
     ra,
     dec,
     mag,
+    bv,
     kind: 'star',
     name: names[hr]?.[0] ?? (bayer || `HR ${hr}`),
     english: names[hr]?.[1] ?? bayer,

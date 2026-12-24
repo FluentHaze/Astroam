@@ -60,6 +60,7 @@ export function useSkyViewport(
   const [dragging, setDragging] = useState(false);
   const viewport = manual ?? base;
   const latest = useRef(viewport);
+  const animation = useRef<number | null>(null);
   const pointers = useRef(new Map<number, Pointer>());
   const moved = useRef(false);
   const suppressClick = useRef(false);
@@ -67,26 +68,72 @@ export function useSkyViewport(
     latest.current = viewport;
   }, [viewport]);
 
+  const cancelAnimation = useCallback(() => {
+    if (animation.current !== null) {
+      cancelAnimationFrame(animation.current);
+      animation.current = null;
+    }
+  }, []);
+  useEffect(() => cancelAnimation, [cancelAnimation]);
+
   const commit = useCallback(
     (next: SkyViewport) => {
       const clamped = clampViewport(next);
       if (sameViewport(clamped, latest.current)) return false;
+      cancelAnimation();
       latest.current = clamped;
       setManual(clamped.size === OVERVIEW.size ? null : clamped);
       onManual();
       return true;
     },
-    [onManual],
+    [onManual, cancelAnimation],
   );
 
   const reset = useCallback(() => {
+    cancelAnimation();
     latest.current = OVERVIEW;
     setManual(null);
-  }, []);
+  }, [cancelAnimation]);
 
   const freeze = useCallback(() => {
+    cancelAnimation();
     if (latest.current.size < OVERVIEW.size) setManual(latest.current);
-  }, []);
+  }, [cancelAnimation]);
+
+  // Short target transition which can be immediately interrupted by a user
+  // gesture. Overview resets and projection changes remain instantaneous.
+  const focusTo = useCallback(
+    (target: SkyViewport, animate: boolean) => {
+      cancelAnimation();
+      const from = latest.current;
+      if (!animate || sameViewport(from, target)) {
+        latest.current = target;
+        setManual(null);
+        return;
+      }
+      setManual(from);
+      const start = performance.now();
+      const frame = (now: number) => {
+        const t = Math.min(1, (now - start) / 230),
+          p = 1 - (1 - t) ** 3;
+        const next = clampViewport({
+          x: from.x + (target.x - from.x) * p,
+          y: from.y + (target.y - from.y) * p,
+          size: from.size + (target.size - from.size) * p,
+        });
+        latest.current = next;
+        if (t < 1) {
+          setManual(next);
+          animation.current = requestAnimationFrame(frame);
+        } else {
+          animation.current = null;
+          setManual(null);
+        }
+      };
+      animation.current = requestAnimationFrame(frame);
+    },
+    [cancelAnimation],
+  );
 
   const zoomBy = useCallback(
     (factor: number) => commit(zoomViewport(latest.current, factor)),
@@ -249,6 +296,7 @@ export function useSkyViewport(
     zoomBy,
     reset,
     freeze,
+    focusTo,
     handlers: {
       onPointerDown,
       onPointerMove,

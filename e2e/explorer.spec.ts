@@ -499,3 +499,61 @@ test('mobile Chromium touch pinch and drag zoom the map without page scroll', as
   await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
   await context.close();
 });
+
+test('observatory discovery uses credited local reference image and immersive view preserves interaction', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '今夜，向宇宙出发。' }),
+  ).toBeVisible();
+  const feature = page.locator('.sky-reference-image.featured');
+  await expect(
+    feature.getByText('参考观测图 · 非模拟所见', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    feature.getByRole('link', { name: 'CC BY 4.0' }),
+  ).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+  expect(
+    await feature
+      .locator('img')
+      .evaluate(
+        (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+      ),
+  ).toBe(true);
+  const initialMap = (await page.locator('.sky-map').boundingBox())!;
+  await page.getByRole('button', { name: '沉浸视图' }).click();
+  await expect(page.locator('.sky-side')).toBeHidden();
+  await expect
+    .poll(async () => (await page.locator('.sky-map').boundingBox())!.width)
+    .toBeGreaterThan(initialMap.width);
+  await page.getByRole('button', { name: '放大星图' }).click();
+  const zoom = await page.locator('.sky-map').getAttribute('viewBox');
+  await page.getByRole('button', { name: '退出沉浸' }).click();
+  await expect(page.locator('.sky-side')).toBeVisible();
+  await expect(page.locator('.sky-map')).toHaveAttribute('viewBox', zoom!);
+  await feature.getByRole('button').click();
+  await expect(
+    page.getByRole('heading', { name: '涡状星系', exact: true }),
+  ).toBeVisible();
+  const photo = page.locator('.sky-details .sky-reference-image');
+  await expect(
+    photo.getByText('参考观测图 · 非模拟所见', { exact: true }),
+  ).toBeVisible();
+  await expect(photo.locator('img')).toHaveAttribute(
+    'src',
+    /sky-images\/M51.webp$/,
+  );
+  await page.getByRole('button', { name: '在星图定位', exact: true }).click();
+  await expect(page.locator('.sky-galaxy.selected')).toHaveCount(1);
+  await expect
+    .poll(() => page.locator('.sky-starfield .sky-faint-stars').count())
+    .toBeGreaterThan(0);
+  const animation = await page
+    .locator('.sky-map')
+    .evaluate((el) => getComputedStyle(el).animationName);
+  expect(animation).toBe('none');
+});

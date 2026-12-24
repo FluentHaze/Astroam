@@ -21,7 +21,7 @@
 
 ## 真实星空星表
 
-- 恒星：[NASA HEASARC BSC5P](https://heasarc.gsfc.nasa.gov/W3Browse/all/bsc5p.html)，来源为 Hoffleit & Warren 的 Bright Star Catalogue, 5th Edition (Preliminary)，[CDS VizieR V/50](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) 提供原目录。实际使用 [HEASARC TDAT 公共数据](https://heasarc.gsfc.nasa.gov/FTP/heasarc/dbase/tdat_files/heasarc_bsc5p.tdat.gz)（2026-12-24 下载，SHA-256 `122628cde2d8bedf7e16ddf5f888167ac58c04b5592d6155408ce297f3073931`）。仅保留 HR 编号、J2000 赤经赤纬、V 星等与 Bayer/Flamsteed 名称；选取 V≤4.8 和星群连线成员共 1268 条，排除 HEASARC 指明的 14 个非恒星 HR 编号，并删除无坐标或星等记录。非完整恒星目录，不适合高精度测量。
+- 恒星：[NASA HEASARC BSC5P](https://heasarc.gsfc.nasa.gov/W3Browse/all/bsc5p.html)，来源为 Hoffleit & Warren 的 Bright Star Catalogue, 5th Edition (Preliminary)，[CDS VizieR V/50](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) 提供原目录。实际使用 [HEASARC TDAT 公共数据](https://heasarc.gsfc.nasa.gov/FTP/heasarc/dbase/tdat_files/heasarc_bsc5p.tdat.gz)（2026-12-24 下载，SHA-256 `122628cde2d8bedf7e16ddf5f888167ac58c04b5592d6155408ce297f3073931`）。仅保留 HR 编号、J2000 赤经赤纬、V 星等、Bayer/Flamsteed 名称及无不确定标志的 B−V 色指数；选取 V≤6.0 和星群连线成员共 5080 条，排除 HEASARC 指明的 14 个非恒星 HR 编号，并删除无坐标或星等记录。非完整恒星目录，不适合高精度测量。视星等用于压缩后的符号亮度与大小层级，B−V 分类用于近似色调（缺失或带不确定标志为中性），并非真实光度、光谱测色、肉眼亮度或可见性。
 - 星系：[NASA HEASARC Messier Catalogue](https://heasarc.gsfc.nasa.gov/w3browse/all/messier.html) 的 [TDAT 公共数据](https://heasarc.gsfc.nasa.gov/FTP/heasarc/dbase/tdat_files/heasarc_messier.tdat.gz)（SHA-256 `baab27aa9877af1e57ad73affa106a91a2bec329fc20fed98e97e7231e9d56dc`）。选取 M31、M33、M51、M81、M82、M101、M104 七个星系，记录 J2000 赤经赤纬、视星等、目录角直径和 NGC 编号；不将其他 Messier 星云或星团误称为星系。目录星等与不同测量来源可能略有差异，应用明确采用 HEASARC 星等。
 - 星系距离：NASA Science [Hubble Messier Catalog](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/) 各对象公开资料（约数；每个对象档案内链接其独立来源）。距离不用于星图投影。
 - 生成脚本：`python3 scripts/generate-sky-data.py <bsc5p.tdat.gz> <messier.tdat.gz>`，生成 `src/data/sky-stars.json` 和 `src/data/sky-galaxies.json`。使用项目 Prettier 格式化生成文件后可复现当前目录。没有运行时网络请求。
@@ -33,3 +33,19 @@
 - [ERFA](https://github.com/liberfa/erfa) / [PyERFA](https://github.com/liberfa/pyerfa) 2.0.1.5：`scripts/generate-erfa-reference.py` 使用独立 IAU 2006/2000A `c2t06a`，将原始星表固定 ICRF 方向转地固系后通过东西北天顶基向量得到几何方位和地平高度，生成 `src/domain/sky/erfa-reference.json`。与 Astronomy Engine 完全独立的实现。明确 UT1=UTC、极移为零、零天球视差/自行/光行差/折射，未来年份闰秒沿用当前 ERFA 表并产生 dubious year 警告。与实际地面观测的误差不在此次对照范围内。
 
 复现：`python3 scripts/fetch-horizons-reference.py`（需网络及 curl）；安装独立 Python 环境中的 numpy、pyerfa==2.0.1.5 后运行 `python scripts/generate-erfa-reference.py`；所生成 JSON 使用项目 Prettier 格式化，随后 `pnpm test` 离线验收。具体误差、容限与条件见 VALIDATION.md；普通用户运行网站无需联网查询这些参考服务。
+
+## 深空参考影像（非实景模拟）
+
+[ESA/Hubble 使用许可](https://esahubble.org/public/copyright/) 明确图片可按 CC BY 4.0 使用，须清晰可见地署名。本地文件 `public/sky-images/*.webp` 由下列官方 Screensize JPEG 保持色彩、缩小至最大 760×530 并以 WebP 压缩；精选 M51 卡片使用裁切预览（已说明），档案使用完整缩放图。每个屏幕可见影像下都显示完整原作者/观测团队署名、来源链接及 CC BY 4.0。它们是真实观测的参考影像，可能是多波段合成/拼接，**不表示用户当前位置、时刻、望远镜或肉眼的模拟所见**。不将照片纹理投影上星图或替代真实星表坐标。
+
+| 目标 | 原图                                                 |
+| ---- | ---------------------------------------------------- |
+| M31  | [heic2501a](https://esahubble.org/images/heic2501a/) |
+| M33  | [heic1901a](https://esahubble.org/images/heic1901a/) |
+| M51  | [heic0506a](https://esahubble.org/images/heic0506a/) |
+| M81  | [heic0710a](https://esahubble.org/images/heic0710a/) |
+| M82  | [heic0604a](https://esahubble.org/images/heic0604a/) |
+| M101 | [heic0602a](https://esahubble.org/images/heic0602a/) |
+| M104 | [opo0328a](https://esahubble.org/images/opo0328a/)   |
+
+设计研究参考：[Stellarium 用户指南](https://stellarium.org/guide/) 的可控天空图层、真实星表与观察尺度，[NASA Eyes](https://science.nasa.gov/eyes/) 的可探索真实目标和数据，以及 [Sky Guide](https://www.fifthstarlabs.com/sky-guide/) 的低干扰与高响应浏览原则。仅借鉴交互准则，没有复制其界面、品牌、图标或代码。

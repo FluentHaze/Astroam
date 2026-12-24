@@ -12,6 +12,7 @@ import {
   LocateFixed,
   MapPin,
   Maximize2,
+  Eye,
   ZoomIn,
   ZoomOut,
   Search,
@@ -47,6 +48,8 @@ import {
   type SkyViewport,
 } from '../../domain/sky/viewport';
 import { useSkyViewport } from './useSkyViewport';
+import { SkyStarfield, buildStarGlyphs } from './SkyStarfield';
+import { SkyReferenceImage } from './SkyReferenceImage';
 
 const kinds = { group: '星座 / 星群', star: '恒星', galaxy: '星系' };
 type Filter = 'all' | SkyTarget['kind'];
@@ -87,6 +90,8 @@ export default function SkyExplorer() {
   const [side, setSide] = useState<'catalog' | 'detail'>('catalog');
   const [focused, setFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [gridVisible, setGridVisible] = useState(true);
   const [whole, setWhole] = useState(false);
   const [lines, setLines] = useState(true);
   const [labels, setLabels] = useState(true);
@@ -103,12 +108,9 @@ export default function SkyExplorer() {
       new Map(SKY_GALAXIES.map((galaxy) => [galaxy.id, horizontal(galaxy)])),
     [horizontal],
   );
-  const visibleStars = useMemo(
-    () =>
-      SKY_STARS.filter(
-        (star) => whole || starPositions.get(star.hr)!.altitude >= 0,
-      ),
-    [whole, starPositions],
+  const starGlyphs = useMemo(
+    () => buildStarGlyphs(SKY_STARS, starPositions, whole),
+    [starPositions, whole],
   );
   const results = useMemo(() => {
     const source = query.trim()
@@ -127,8 +129,17 @@ export default function SkyExplorer() {
       ? selected.members.filter((hr) => starPositions.get(hr)!.altitude >= 0)
           .length
       : 0;
-  const selectedMembers =
-    selected.kind === 'group' ? new Set(selected.members) : new Set<number>();
+  const selectedMembers = useMemo(
+    () =>
+      new Set(
+        selected.kind === 'group'
+          ? selected.members
+          : selected.kind === 'star'
+            ? [selected.hr]
+            : [],
+      ),
+    [selected],
+  );
   const targetLabel = (group: (typeof SKY_GROUPS)[number]) => {
     const positions = group.members
       .map((hr) => starPositions.get(hr)!)
@@ -167,39 +178,43 @@ export default function SkyExplorer() {
       })),
     [horizontal, whole],
   );
-  const baseViewport = useMemo<SkyViewport>(() => {
-    if (!focused) return OVERVIEW;
-    const points =
-      selected.kind === 'group'
-        ? selected.members
-            .map((hr) => starPositions.get(hr)!)
-            .filter((p) => whole || p.altitude >= 0)
-        : selectedPosition && (whole || selectedPosition.altitude >= 0)
-          ? [selectedPosition]
-          : [];
-    if (!points.length) return OVERVIEW;
-    const projected = points.map((p) => project(p, whole));
-    const xs = projected.map((p) => p.x),
-      ys = projected.map((p) => p.y);
-    const minX = Math.min(...xs),
-      maxX = Math.max(...xs),
-      minY = Math.min(...ys),
-      maxY = Math.max(...ys);
-    const span = Math.min(
-      600,
-      Math.max(180, maxX - minX + 95, maxY - minY + 95),
-    );
-    const x = Math.max(0, Math.min(600 - span, (minX + maxX - span) / 2));
-    const y = Math.max(0, Math.min(600 - span, (minY + maxY - span) / 2));
-    return { x, y, size: span };
-  }, [focused, selected, selectedPosition, starPositions, whole]);
+  const targetViewport = useCallback(
+    (allSky: boolean): SkyViewport => {
+      const points =
+        selected.kind === 'group'
+          ? selected.members
+              .map((hr) => starPositions.get(hr)!)
+              .filter((p) => allSky || p.altitude >= 0)
+          : selectedPosition && (allSky || selectedPosition.altitude >= 0)
+            ? [selectedPosition]
+            : [];
+      if (!points.length) return OVERVIEW;
+      const projected = points.map((p) => project(p, allSky));
+      const xs = projected.map((p) => p.x),
+        ys = projected.map((p) => p.y);
+      const minX = Math.min(...xs),
+        maxX = Math.max(...xs),
+        minY = Math.min(...ys),
+        maxY = Math.max(...ys);
+      const span = Math.min(
+        600,
+        Math.max(180, maxX - minX + 95, maxY - minY + 95),
+      );
+      const x = Math.max(0, Math.min(600 - span, (minX + maxX - span) / 2));
+      const y = Math.max(0, Math.min(600 - span, (minY + maxY - span) / 2));
+      return { x, y, size: span };
+    },
+    [selected, selectedPosition, starPositions],
+  );
+  const baseViewport = useMemo(
+    () => (focused ? targetViewport(whole) : OVERVIEW),
+    [focused, targetViewport, whole],
+  );
   const endTargetFocus = useCallback(() => setFocused(false), []);
   const svgRef = useRef<SVGSVGElement>(null);
   const camera = useSkyViewport(baseViewport, endTargetFocus, svgRef);
   const viewBox = viewBoxFor(camera.viewport);
-  const markerScale = camera.manual
-    ? Math.max(0.36, camera.viewport.size / 600)
-    : 1;
+  const markerScale = Math.max(0.36, camera.viewport.size / 600);
   function resetOverview() {
     camera.reset();
     setFocused(false);
@@ -211,14 +226,41 @@ export default function SkyExplorer() {
     setSide('detail');
     setFocused(false);
   }
-  function locate() {
-    camera.reset();
+  function selectNearestStar(event: React.MouseEvent<SVGSVGElement>) {
+    const target = event.target as Element;
     if (
-      selected.kind === 'group'
-        ? above < selected.members.length
-        : (selectedPosition?.altitude ?? 0) < 0
+      target.closest(
+        '.sky-star-marker,.sky-galaxy,.sky-group-label,.sky-focus-marker',
+      )
     )
-      setWhole(true);
+      return;
+    const svg = event.currentTarget,
+      ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const p = svg.createSVGPoint();
+    p.x = event.clientX;
+    p.y = event.clientY;
+    const local = p.matrixTransform(ctm.inverse());
+    const hitRadius = 5 / Math.max(0.01, Math.abs(ctm.a));
+    let nearest: (typeof starGlyphs)[number] | undefined,
+      best = hitRadius;
+    for (const glyph of starGlyphs) {
+      const d = Math.hypot(glyph.x - local.x, glyph.y - local.y);
+      if (d < best) {
+        best = d;
+        nearest = glyph;
+      }
+    }
+    if (nearest) selectTarget(nearest.star, true);
+  }
+  function locate() {
+    const nextWhole =
+      whole ||
+      (selected.kind === 'group'
+        ? above < selected.members.length
+        : (selectedPosition?.altitude ?? 0) < 0);
+    camera.focusTo(targetViewport(nextWhole), !reduced && nextWhole === whole);
+    if (nextWhole !== whole) setWhole(nextWhole);
     setLines(true);
     setLabels(true);
     setFocused(true);
@@ -258,16 +300,22 @@ export default function SkyExplorer() {
     );
   }
   return (
-    <div className="sky-workbench">
+    <div className={`sky-workbench ${immersive ? 'is-immersive' : ''}`}>
       <section className="sky-heading">
         <div>
-          <span className="eyebrow mission-label">CELESTIAL ATLAS / 02</span>
-          <h1>从地球，仰望真实星空。</h1>
-          <p>
-            基于真实 J2000 星表与当地地平坐标计算，探索恒星、星座与遥远星系。
-          </p>
+          <span className="eyebrow mission-label">NIGHT SKY OBSERVATORY</span>
+          <h1>今夜，向宇宙出发。</h1>
+          <p>真实星表 · 5,080 颗恒星 · 七个深空星系 · 当地地平坐标</p>
         </div>
         <div className="sky-location">
+          <button
+            className="sky-immersive-toggle"
+            aria-pressed={immersive}
+            onClick={() => setImmersive((v) => !v)}
+          >
+            <Eye size={16} />
+            <span>{immersive ? '退出沉浸' : '沉浸视图'}</span>
+          </button>
           <button
             className="sky-location-trigger"
             onClick={openLocation}
@@ -379,15 +427,28 @@ export default function SkyExplorer() {
                 className="sky-open-directory"
                 onClick={() => {
                   setSide('catalog');
-                  sideRef.current?.scrollIntoView({
-                    block: 'start',
-                    behavior: reduced ? 'auto' : 'smooth',
+                  setImmersive(false);
+                  requestAnimationFrame(() => {
+                    sideRef.current?.scrollIntoView({
+                      block: 'start',
+                      behavior: reduced ? 'auto' : 'smooth',
+                    });
+                    sideRef.current?.focus({ preventScroll: true });
                   });
-                  sideRef.current?.focus({ preventScroll: true });
                 }}
               >
                 选目标
               </button>
+              {immersive && (
+                <button
+                  onClick={() => {
+                    setImmersive(false);
+                    setSide('detail');
+                  }}
+                >
+                  目标详情
+                </button>
+              )}
               <button
                 aria-pressed={whole}
                 onClick={() => {
@@ -424,6 +485,12 @@ export default function SkyExplorer() {
               >
                 名称
               </button>
+              <button
+                aria-pressed={gridVisible}
+                onClick={() => setGridVisible((v) => !v)}
+              >
+                坐标网格
+              </button>
             </div>
           )}
           <svg
@@ -435,16 +502,17 @@ export default function SkyExplorer() {
             aria-label="北上东左的仰视地平星图；滚轮或加减键缩放、拖拽或方向键平移、Home 恢复总览，也可使用目录选择目标"
             style={{ '--sky-marker-scale': markerScale } as CSSProperties}
             {...camera.handlers}
+            onClick={selectNearestStar}
           >
             <defs>
               <radialGradient id="sky-radial">
                 <stop
                   offset="0"
-                  stopColor="#172349"
+                  stopColor="#10192d"
                 />
                 <stop
                   offset="1"
-                  stopColor="#080e1c"
+                  stopColor="#03050c"
                 />
               </radialGradient>
             </defs>
@@ -453,32 +521,33 @@ export default function SkyExplorer() {
               cy={CENTER}
               r={MAP_RADIUS}
               fill="url(#sky-radial)"
-              stroke="#7283b64a"
+              stroke="#7585a62c"
             />
             {whole && (
               <circle
                 cx={CENTER}
                 cy={CENTER}
                 r={MAP_RADIUS / 2}
-                fill="#17234980"
-                stroke="#a39cfa"
+                fill="#0e192c7a"
+                stroke="#91a9cc5c"
                 strokeDasharray="5 4"
               />
             )}
-            {[30, 60].map((alt) => (
-              <circle
-                key={alt}
-                cx={CENTER}
-                cy={CENTER}
-                r={((90 - alt) / (whole ? 180 : 90)) * MAP_RADIUS}
-                fill="none"
-                stroke="#8093c82e"
-                strokeDasharray="3 6"
-              />
-            ))}
+            {gridVisible &&
+              [30, 60].map((alt) => (
+                <circle
+                  key={alt}
+                  cx={CENTER}
+                  cy={CENTER}
+                  r={((90 - alt) / (whole ? 180 : 90)) * MAP_RADIUS}
+                  fill="none"
+                  stroke="#8296bf19"
+                  strokeDasharray="3 6"
+                />
+              ))}
             <path
               d={`M37 300H563M300 37V563`}
-              stroke="#8093c833"
+              stroke={gridVisible ? '#8296bf20' : 'transparent'}
               strokeDasharray="3 6"
             />
             <g className="sky-cardinals">
@@ -509,12 +578,14 @@ export default function SkyExplorer() {
                 西 W
               </text>
             </g>
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r="3"
-              fill="#bcaaff"
-            />
+            {!focused && !camera.manual && (
+              <circle
+                cx={CENTER}
+                cy={CENTER}
+                r="3"
+                fill="#d9b987"
+              />
+            )}
             <text
               x="307"
               y="290"
@@ -546,34 +617,12 @@ export default function SkyExplorer() {
                     </g>
                   ),
               )}
-            {visibleStars.map((star) => {
-              const pos = starPositions.get(star.hr)!;
-              const p = project(pos, whole),
-                active =
-                  selected.id === star.id || selectedMembers.has(star.hr);
-              return (
-                <circle
-                  key={star.hr}
-                  className={active ? 'sky-star selected' : 'sky-star'}
-                  cx={p.x}
-                  cy={p.y}
-                  r={
-                    markerScale *
-                    (active
-                      ? Math.max(3, (5.5 - star.mag) * 0.55)
-                      : Math.max(0.8, (5.5 - star.mag) * 0.48))
-                  }
-                  opacity={
-                    pos.altitude < 0
-                      ? 0.25
-                      : Math.min(1, 0.35 + (5.5 - star.mag) * 0.13)
-                  }
-                  onClick={() => selectTarget(star, true)}
-                >
-                  <title>{`${star.name} · V ${star.mag.toFixed(2)}`}</title>
-                </circle>
-              );
-            })}
+            <SkyStarfield
+              glyphs={starGlyphs}
+              active={selectedMembers}
+              scale={markerScale}
+              select={(star) => selectTarget(star, true)}
+            />
             {focused &&
               selected.kind === 'group' &&
               selected.members.map((hr, i) => {
@@ -618,7 +667,7 @@ export default function SkyExplorer() {
                     <circle
                       r="10"
                       fill="none"
-                      stroke="#d8b7ff"
+                      stroke="#efd7a7"
                       strokeWidth="0.7"
                       strokeDasharray="2 2"
                     />
@@ -630,7 +679,7 @@ export default function SkyExplorer() {
                   />
                   <circle
                     r="1.4"
-                    fill="#e5aafe"
+                    fill="#ecd6ad"
                   />
                   {((labels &&
                     !focused &&
@@ -776,7 +825,7 @@ export default function SkyExplorer() {
           <div className="sky-map-legend">
             <span>
               <i className="legend-star" />
-              恒星（亮度示意）
+              恒星 / 星等与星色示意
             </span>
             <span>
               <i className="legend-group" />
@@ -798,6 +847,7 @@ export default function SkyExplorer() {
         </section>
         <div
           className="sky-side panel"
+          hidden={immersive}
           ref={sideRef}
           tabIndex={-1}
         >
@@ -847,6 +897,35 @@ export default function SkyExplorer() {
               ))}
             </div>
             <div className="sky-results">
+              {!query.trim() && filter === 'all' && (
+                <div className="sky-discovery">
+                  <div className="sky-discovery-title">
+                    <Sparkles size={15} />
+                    <span>发现深空</span>
+                  </div>
+                  <SkyReferenceImage
+                    id="M51"
+                    featured
+                    onExplore={() =>
+                      selectTarget(SKY_GALAXIES.find((g) => g.id === 'M51')!)
+                    }
+                  />
+                  <div className="sky-discovery-links">
+                    {['M31', 'M81', 'M104'].map((id) => {
+                      const g = SKY_GALAXIES.find((item) => item.id === id)!;
+                      return (
+                        <button
+                          key={id}
+                          onClick={() => selectTarget(g)}
+                        >
+                          {`${g.id} · ${g.name}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="sky-directory-label">星空目录 · 精选目标</div>
+                </div>
+              )}
               {results.map((t) => (
                 <button
                   key={t.id}
@@ -897,6 +976,9 @@ export default function SkyExplorer() {
               </span>
               <h2>{selected.name}</h2>
               <p className="sky-english">{selected.english}</p>
+              {selected.kind === 'galaxy' && (
+                <SkyReferenceImage id={selected.id} />
+              )}
               {selected.kind === 'galaxy' && (
                 <div className="sky-galaxy-facts">
                   <div>

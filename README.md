@@ -29,7 +29,7 @@ pnpm build
 Cloudflare Pages 使用 Node.js 24、pnpm 11.17.0，运行 `pnpm install --frozen-lockfile && pnpm build`，输出目录为 `dist/`。
 GitHub Pages 使用仓库的 Actions 工作流，构建命令为 `pnpm build --base=/Astroam/`；请将 Pages 构建来源设置为 GitHub Actions。纹理与 Vite 资源均支持部署路径。
 
-界面采用天文观测仪式的深色玻璃面板、紫色操作高亮与自适应探索区，并使用 [React Bits SpotlightCard](https://github.com/DavidHDev/react-bits/tree/4c8848811a1add254042c81babee510492d962b2/src/content/Components/SpotlightCard) 的轻量移植实现天体目录局部光效（[许可](src/components/bits/LICENSE.md)）。光效不使用连续 RAF，尊重减少动态效果设置。
+界面采用天文观测仪式的深色玻璃面板、暖金色操作高亮与自适应探索区，并使用 [React Bits SpotlightCard](https://github.com/DavidHDev/react-bits/tree/4c8848811a1add254042c81babee510492d962b2/src/content/Components/SpotlightCard) 的轻量移植实现天体目录局部光效（[许可](src/components/bits/LICENSE.md)）。光效不使用连续 RAF，尊重减少动态效果设置。
 
 ## 本轮功能
 
@@ -43,10 +43,12 @@ GitHub Pages 使用仓库的 Actions 工作流，构建命令为 `pnpm build --b
 
 在顶部选择「真实星空」进入当地地平星图；太阳系与星空共享下方 UTC 模拟时刻。支持：
 
-- 北斗七星、猎户座、仙后座、天鹅座、小熊座、夏季大三角等 10 个简化星群/星座，1268 条恒星目录（V≤4.8 与连线成员），七个真实星系 M31、M33、M51、M81、M82、M101、M104。
+- 北斗七星、猎户座、仙后座、天鹅座、小熊座、夏季大三角等 10 个简化星群/星座，5080 条恒星目录（V≤6.0 与连线成员），七个真实星系 M31、M33、M51、M81、M82、M101、M104。
 - 按类型筛选、中文/英文/HR/M 编号搜索目标；选中查看坐标、星等、地平高度/方位角、星群成员，以及星系距离估计、角直径、类型、NASA Hubble 实拍资料入口和相关星系导览。
 - 地平线上方与全天投影，北上、东左的仰视视角。点击「在星图定位」或「聚焦目标」局部放大，地平线下方目标自动进入全天视图；「星图总览」恢复完整地平投影。星图支持 1–8× 自由缩放：鼠标滚轮或触控板捏合、手机双指捏合、加减按钮；放大后拖拽平移，键盘 +/−、方向键及 Home 恢复总览。图外或普通滚轮到缩放边界保留页面滚动。目录和详情使用同一侧栏切换，手机使用紧凑星图加目录/详情切换。星图内提供 ±1 小时、回到现在快捷控制，下方可展开完整日期与倍率时间控制。星座连线是识别轮廓，不代表真实距离。
 - 手动输入经纬度或主动使用设备定位；默认明确标记武汉参考点，位置仅本地计算。图中位置不保证实际可见性，未计自行、大气、光污染、地形、日光等。星空位置为分钟级几何示意而非望远镜精确指向。
+
+探索与沉浸模式共享星图；恒星按视星等及有效 B−V 色指数示意显示，暗星批量绘制以保持流畅，未知色指数用中性白色。七个星系提供本地 ESA/Hubble CC BY 4.0 参考观测影像（逐图署名，非模拟所见）及精选探索入口。
 
 数据可追溯至 NASA HEASARC BSC5P / Messier Catalogue，星系距离源于 NASA Hubble 档案，完整数据来源和计算边界见 [SOURCES.md](./SOURCES.md)。
 

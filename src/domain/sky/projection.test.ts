@@ -22,7 +22,7 @@ import {
 
 describe('catalog integrity and horizontal sky projection', () => {
   it('contains genuine catalog coordinates and the seven distinct Big Dipper members', () => {
-    expect(SKY_STARS).toHaveLength(1268);
+    expect(SKY_STARS).toHaveLength(5080);
     expect(new Set(SKY_STARS.map((s) => s.hr)).size).toBe(SKY_STARS.length);
     expect(
       SKY_STARS.every(
