@@ -50,7 +50,7 @@ function resourceFor(url: string, isData: boolean): TextureResource {
     const requestGeneration = ++generation;
     publish({ texture: null, status: 'loading' });
     const texture = new TextureLoader().load(
-      url,
+      `${import.meta.env.BASE_URL}${url.replace(/^\//, '')}`,
       (loaded) => {
         if (generation !== requestGeneration) {
           loaded.dispose();

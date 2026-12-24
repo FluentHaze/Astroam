@@ -1,3 +1,4 @@
+import { SpotlightCard } from './bits/SpotlightCard';
 import { ArrowUpRight } from 'lucide-react';
 import { BODIES } from '../data/bodies';
 import { useExplorer } from '../state/store';
@@ -11,10 +12,10 @@ export function BodyPicker() {
       aria-label="天体选择"
     >
       <div className="section-heading">
-        <span>太阳系天体</span>
+        <span>01 / 太阳系天体</span>
         <span className="muted">10</span>
       </div>
-      <div className="body-list">
+      <SpotlightCard className="body-list">
         {BODIES.map((body, index) => (
           <button
             key={body.id}
@@ -32,7 +33,7 @@ export function BodyPicker() {
             <ArrowUpRight size={14} />
           </button>
         ))}
-      </div>
+      </SpotlightCard>
       <div className="picker-footer">
         <span className="status-dot" />
         <span>本地星历计算</span>

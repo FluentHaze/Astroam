@@ -12,6 +12,7 @@ import {
   Compass,
   Crosshair,
   Eye,
+  ArrowUpRight,
   HelpCircle,
   Orbit,
   RotateCcw,
@@ -148,9 +149,9 @@ export default function App() {
           </SceneBoundary>
         </div>
         <div className="scene-intro">
-          <span className="eyebrow">A SMALL STEP INTO THE UNIVERSE</span>
+          <span className="eyebrow mission-label">SOLAR SYSTEM / 01</span>
           <h1>从这里，望向宇宙。</h1>
-          <p>选择一颗星球，开启你的太阳系漫游。</p>
+          <p>以真实星历为引，沿时间探索太阳系。</p>
           <button
             className="intro-action"
             disabled={reducedMotion}
@@ -276,8 +277,15 @@ export default function App() {
       </main>
       <TimeController />
       <div className="app-footer">
-        <span>ASTROAM / EXPLORER 0.1</span>
-        <span>保持好奇，继续探索。</span>
+        <span>ASTROAM / SOLAR EXPLORER</span>
+        <a
+          href="https://github.com/FluentHaze/Astroam"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>开源项目 · GitHub</span>
+          <ArrowUpRight size={12} />
+        </a>
       </div>
     </div>
   );

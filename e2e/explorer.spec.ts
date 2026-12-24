@@ -177,3 +177,22 @@ test('operation guide enters and restores keyboard focus without closing the sel
   await expect(trigger).toBeFocused();
   await expect(earth).toBeVisible();
 });
+
+test('directory spotlight remains local and follows reduced-motion preferences', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const list = page.locator('.spotlight-card');
+  const earth = page.getByRole('button', { name: /04.*地球/ });
+  await earth.hover();
+  await expect(list).toHaveCSS('--spotlight-opacity', '1');
+  await page.getByRole('button', { name: '操作指南' }).hover();
+  await expect(list).toHaveCSS('--spotlight-opacity', '0');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(list).toHaveCSS('isolation', 'isolate');
+  expect(
+    await list.evaluate(
+      (element) => getComputedStyle(element, '::before').display,
+    ),
+  ).toBe('none');
+});

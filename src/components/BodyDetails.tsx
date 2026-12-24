@@ -27,7 +27,7 @@ export function BodyDetails({ snapshot }: { snapshot: Snapshot | null }) {
       aria-label="天体详情"
     >
       <div className="section-heading">
-        <span>天体档案</span>
+        <span>02 / 天体档案</span>
         <button
           className="icon-button"
           aria-label="关闭详情"

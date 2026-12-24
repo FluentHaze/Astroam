@@ -1,6 +1,6 @@
 # Astroam 星际漫游
 
-第一轮本地原型：探索太阳系、查看天体档案、沿时间观察行星运动。
+交互式三维太阳系探索工具：探索太阳系、查看天体档案、沿时间观察行星运动。
 
 ## 启动
 
@@ -22,7 +22,14 @@ pnpm test:e2e
 pnpm build
 ```
 
-浏览器测试默认使用本机 Microsoft Edge。其他环境可在 `playwright.config.ts` 调整 channel，并安装对应的 Playwright 浏览器。构建输出为 `dist/`，可交由静态服务器部署；本轮没有创建远程仓库、提交代码或上线。
+浏览器测试默认使用本机 Google Chrome，可通过 `PLAYWRIGHT_CHANNEL` 选择其他浏览器。
+
+## 部署
+
+Cloudflare Pages 使用 Node.js 24、pnpm 11.17.0，运行 `pnpm install --frozen-lockfile && pnpm build`，输出目录为 `dist/`。
+GitHub Pages 使用仓库的 Actions 工作流，构建命令为 `pnpm build --base=/Astroam/`；请将 Pages 构建来源设置为 GitHub Actions。纹理与 Vite 资源均支持部署路径。
+
+界面采用天文观测仪式的深色玻璃面板、紫色操作高亮与自适应探索区，并使用 [React Bits SpotlightCard](https://github.com/DavidHDev/react-bits/tree/4c8848811a1add254042c81babee510492d962b2/src/content/Components/SpotlightCard) 的轻量移植实现天体目录局部光效（[许可](src/components/bits/LICENSE.md)）。光效不使用连续 RAF，尊重减少动态效果设置。
 
 ## 本轮功能
 
