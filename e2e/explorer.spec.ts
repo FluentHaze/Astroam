@@ -204,6 +204,7 @@ test('real sky catalog separates asterisms, stars and galaxies, and keeps the so
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   await page.getByRole('button', { name: '目标详情', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '北斗七星', exact: true }),
@@ -269,6 +270,7 @@ test('real sky is usable on mobile with reduced motion and location controls', a
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   await expect(page.getByRole('img', { name: /仰视地平星图/ })).toBeVisible();
   await page.getByRole('button', { name: '星群', exact: true }).click();
   await page.getByRole('textbox', { name: '搜索星空目标' }).fill('猎户');
@@ -297,6 +299,7 @@ test('device observation position is only requested by the location button', asy
   await context.setGeolocation({ latitude: -33.86, longitude: 151.21 });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   await expect(page.getByRole('button', { name: /武汉参考点/ })).toBeVisible();
   await page.getByRole('button', { name: '使用设备定位' }).click();
   await expect(
@@ -310,6 +313,7 @@ test('sky workspace fits desktop and has explicit directory, focus, and time nav
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   const map = page.locator('.sky-map');
   await expect(map).toBeVisible();
   const bounds = await map.boundingBox();
@@ -339,6 +343,7 @@ test('sky chart freely zooms by wheel, buttons and keyboard and pans without sel
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   const map = page.locator('.sky-map');
   await expect(map).toBeVisible();
   const read = async () =>
@@ -401,6 +406,7 @@ test('zoomed sky markers remain clickable with the same viewport and full overvi
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   await page.getByRole('button', { name: '星系', exact: true }).click();
   await page.getByRole('textbox', { name: '搜索星空目标' }).fill('M31');
   await page.getByRole('button', { name: /仙女座星系/ }).click();
@@ -432,6 +438,7 @@ test('wheel at overview boundary and outside chart scrolls the page', async ({
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   const map = page.locator('.sky-map');
   await expect(map).toBeVisible();
   await page
@@ -464,6 +471,7 @@ test('mobile Chromium touch pinch and drag zoom the map without page scroll', as
   const page = await context.newPage();
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).tap();
+  await page.getByRole('button', { name: '星图总览', exact: true }).tap();
   const map = page.locator('.sky-map');
   await expect(map).toBeVisible();
   const b = (await map.boundingBox())!;
@@ -507,6 +515,7 @@ test('observatory discovery uses credited local reference image and immersive vi
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '今夜，向宇宙出发。' }),
   ).toBeVisible();
@@ -556,4 +565,64 @@ test('observatory discovery uses credited local reference image and immersive vi
     .locator('.sky-map')
     .evaluate((el) => getComputedStyle(el).animationName);
   expect(animation).toBe('none');
+});
+
+test('default panoramic sky renders a rectangular canvas and rotates, zooms, resets', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  const canvas = page.locator('.sky-panorama canvas');
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  expect(box.width).toBeGreaterThan(300);
+  expect(box.height).toBeGreaterThan(250);
+  await canvas.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.sky-panorama-hud')).toContainText('355°');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.sky-panorama-hud')).toContainText('53°');
+  await page.getByRole('button', { name: '放大全景' }).click();
+  await expect(page.getByLabel('垂直视角')).not.toHaveText('68°');
+  await canvas.focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByLabel('垂直视角')).toHaveText('68°');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -200);
+  await expect(page.getByLabel('垂直视角')).not.toHaveText('68°');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(page.locator('.sky-panorama-hud')).not.toContainText('0° 方位');
+  await page.getByRole('button', { name: '沉浸视图' }).click();
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(async () => (await canvas.boundingBox())!.width)
+    .toBeGreaterThan(box.width);
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
+  await expect(page.locator('.sky-map')).toBeVisible();
+});
+
+test('panorama locates Polaris and a canvas click selects the real target', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  const search = page.getByRole('textbox', { name: '搜索星空目标' });
+  await search.fill('Polaris');
+  await page.getByRole('button', { name: /北极星/ }).click();
+  await page.getByRole('button', { name: '在星图定位' }).click();
+  const canvas = page.locator('.sky-panorama canvas');
+  await expect(page.getByLabel('垂直视角')).toHaveText('40°');
+  await page.getByRole('button', { name: '目标目录', exact: true }).click();
+  await search.fill('M31');
+  await page.getByRole('button', { name: /仙女座星系/ }).click();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(
+    page.getByRole('heading', { name: '北极星', exact: true }),
+  ).toBeVisible();
 });

@@ -55,6 +55,7 @@ export function useSkyViewport(
   base: SkyViewport,
   onManual: () => void,
   svgRef: RefObject<SVGSVGElement | null>,
+  enabled = true,
 ) {
   const [manual, setManual] = useState<SkyViewport | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -141,7 +142,7 @@ export function useSkyViewport(
   );
 
   useEffect(() => {
-    const svg = svgRef.current;
+    const svg = enabled ? svgRef.current : null;
     if (!svg) return;
     const wheel = (event: WheelEvent) => {
       if (!event.deltaY) return;
@@ -167,7 +168,7 @@ export function useSkyViewport(
     };
     svg.addEventListener('wheel', wheel, { passive: false });
     return () => svg.removeEventListener('wheel', wheel);
-  }, [commit, svgRef]);
+  }, [commit, svgRef, enabled]);
 
   function capture(svg: SVGSVGElement, id: number) {
     if (!svg.hasPointerCapture(id)) {

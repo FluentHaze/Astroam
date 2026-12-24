@@ -50,6 +50,8 @@ import {
 import { useSkyViewport } from './useSkyViewport';
 import { SkyStarfield, buildStarGlyphs } from './SkyStarfield';
 import { SkyReferenceImage } from './SkyReferenceImage';
+import { SkyPanorama } from './SkyPanorama';
+import { INITIAL_PANORAMA, panoramaFocus } from '../../domain/sky/panorama';
 
 const kinds = { group: '星座 / 星群', star: '恒星', galaxy: '星系' };
 type Filter = 'all' | SkyTarget['kind'];
@@ -93,6 +95,9 @@ export default function SkyExplorer() {
   const [immersive, setImmersive] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
   const [whole, setWhole] = useState(false);
+  const [panorama, setPanorama] = useState(true);
+  const [panoramaView, setPanoramaView] = useState(INITIAL_PANORAMA);
+  const [panoramaNotice, setPanoramaNotice] = useState('');
   const [lines, setLines] = useState(true);
   const [labels, setLabels] = useState(true);
   const horizontal = useMemo(
@@ -212,7 +217,12 @@ export default function SkyExplorer() {
   );
   const endTargetFocus = useCallback(() => setFocused(false), []);
   const svgRef = useRef<SVGSVGElement>(null);
-  const camera = useSkyViewport(baseViewport, endTargetFocus, svgRef);
+  const camera = useSkyViewport(
+    baseViewport,
+    endTargetFocus,
+    svgRef,
+    !panorama,
+  );
   const viewBox = viewBoxFor(camera.viewport);
   const markerScale = Math.max(0.36, camera.viewport.size / 600);
   function resetOverview() {
@@ -223,6 +233,7 @@ export default function SkyExplorer() {
     if (keepView) camera.freeze();
     else camera.reset();
     setSelected(target);
+    setPanoramaNotice('');
     setSide('detail');
     setFocused(false);
   }
@@ -254,6 +265,26 @@ export default function SkyExplorer() {
     if (nearest) selectTarget(nearest.star, true);
   }
   function locate() {
+    if (panorama) {
+      const positions =
+        selected.kind === 'group'
+          ? selected.members.map((hr) => starPositions.get(hr)!)
+          : [selectedPosition!];
+      const next = panoramaFocus(positions, panoramaView);
+      if (!next) {
+        setPanoramaNotice('目标在几何地平线下方，切换星图总览查看。');
+        return;
+      }
+      setPanoramaNotice('');
+      setPanoramaView(next);
+      setLines(true);
+      setLabels(true);
+      mapRef.current?.scrollIntoView({
+        block: 'nearest',
+        behavior: reduced ? 'auto' : 'smooth',
+      });
+      return;
+    }
     const nextWhole =
       whole ||
       (selected.kind === 'group'
@@ -300,7 +331,9 @@ export default function SkyExplorer() {
     );
   }
   return (
-    <div className={`sky-workbench ${immersive ? 'is-immersive' : ''}`}>
+    <div
+      className={`sky-workbench ${immersive ? 'is-immersive' : ''} ${panorama ? 'is-panorama' : ''}`}
+    >
       <section className="sky-heading">
         <div>
           <span className="eyebrow mission-label">NIGHT SKY OBSERVATORY</span>
@@ -413,7 +446,7 @@ export default function SkyExplorer() {
           <div className="sky-map-toolbar">
             <div className="sky-selected-summary">
               <span className="eyebrow">
-                {`${kinds[selected.kind]} · ${focused ? '局部导览' : camera.manual ? '自由星图' : whole ? '全天星图' : '地平星图'}`}
+                {`${kinds[selected.kind]} · ${panorama ? '全景观星' : focused ? '局部导览' : camera.manual ? '自由星图' : whole ? '全天星图' : '地平星图'}`}
               </span>
               <strong>{selected.name}</strong>
               <span className="sky-selected-status">
@@ -450,15 +483,28 @@ export default function SkyExplorer() {
                 </button>
               )}
               <button
-                aria-pressed={whole}
+                aria-pressed={panorama}
+                className="sky-view-switch"
                 onClick={() => {
-                  setWhole((v) => !v);
+                  setPanorama((v) => !v);
+                  setPanoramaNotice('');
                   resetOverview();
                 }}
               >
-                {whole ? '切换地平线' : '查看全天'}
+                {panorama ? '星图总览' : '全景观星'}
               </button>
-              {focused || camera.manual ? (
+              {!panorama && (
+                <button
+                  aria-pressed={whole}
+                  onClick={() => {
+                    setWhole((v) => !v);
+                    resetOverview();
+                  }}
+                >
+                  {whole ? '切换地平线' : '查看全天'}
+                </button>
+              )}
+              {!panorama && (focused || camera.manual) ? (
                 <button onClick={resetOverview}>星图总览</button>
               ) : (
                 <button onClick={locate}>聚焦目标</button>
@@ -493,286 +539,325 @@ export default function SkyExplorer() {
               </button>
             </div>
           )}
-          <svg
-            className={`sky-map ${focused ? 'is-focused' : ''} ${camera.manual ? 'is-zoomed' : ''} ${camera.dragging ? 'is-dragging' : ''}`}
-            viewBox={viewBox}
-            ref={svgRef}
-            tabIndex={0}
-            role="img"
-            aria-label="北上东左的仰视地平星图；滚轮或加减键缩放、拖拽或方向键平移、Home 恢复总览，也可使用目录选择目标"
-            style={{ '--sky-marker-scale': markerScale } as CSSProperties}
-            {...camera.handlers}
-            onClick={selectNearestStar}
-          >
-            <defs>
-              <radialGradient id="sky-radial">
-                <stop
-                  offset="0"
-                  stopColor="#10192d"
-                />
-                <stop
-                  offset="1"
-                  stopColor="#03050c"
-                />
-              </radialGradient>
-            </defs>
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r={MAP_RADIUS}
-              fill="url(#sky-radial)"
-              stroke="#7585a62c"
-            />
-            {whole && (
-              <circle
-                cx={CENTER}
-                cy={CENTER}
-                r={MAP_RADIUS / 2}
-                fill="#0e192c7a"
-                stroke="#91a9cc5c"
-                strokeDasharray="5 4"
+          {panorama ? (
+            <>
+              <SkyPanorama
+                view={panoramaView}
+                setView={setPanoramaView}
+                stars={starPositions}
+                galaxies={galaxyPositions}
+                selected={selected}
+                select={(target) => selectTarget(target, true)}
+                grid={gridVisible}
+                lines={lines}
+                labels={labels}
+                filter={filter}
+                utcMs={utcMs}
+                location={location}
               />
-            )}
-            {gridVisible &&
-              [30, 60].map((alt) => (
+              {panoramaNotice && (
+                <div
+                  role="status"
+                  className="sky-panorama-notice"
+                >
+                  {panoramaNotice}
+                  <button
+                    onClick={() => {
+                      setPanorama(false);
+                      setWhole(true);
+                      setPanoramaNotice('');
+                      resetOverview();
+                    }}
+                  >
+                    查看全天星图
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <svg
+                className={`sky-map ${focused ? 'is-focused' : ''} ${camera.manual ? 'is-zoomed' : ''} ${camera.dragging ? 'is-dragging' : ''}`}
+                viewBox={viewBox}
+                ref={svgRef}
+                tabIndex={0}
+                role="img"
+                aria-label="北上东左的仰视地平星图；滚轮或加减键缩放、拖拽或方向键平移、Home 恢复总览，也可使用目录选择目标"
+                style={{ '--sky-marker-scale': markerScale } as CSSProperties}
+                {...camera.handlers}
+                onClick={selectNearestStar}
+              >
+                <defs>
+                  <radialGradient id="sky-radial">
+                    <stop
+                      offset="0"
+                      stopColor="#10192d"
+                    />
+                    <stop
+                      offset="1"
+                      stopColor="#03050c"
+                    />
+                  </radialGradient>
+                </defs>
                 <circle
-                  key={alt}
                   cx={CENTER}
                   cy={CENTER}
-                  r={((90 - alt) / (whole ? 180 : 90)) * MAP_RADIUS}
-                  fill="none"
-                  stroke="#8296bf19"
+                  r={MAP_RADIUS}
+                  fill="url(#sky-radial)"
+                  stroke="#7585a62c"
+                />
+                {whole && (
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={MAP_RADIUS / 2}
+                    fill="#0e192c7a"
+                    stroke="#91a9cc5c"
+                    strokeDasharray="5 4"
+                  />
+                )}
+                {gridVisible &&
+                  [30, 60].map((alt) => (
+                    <circle
+                      key={alt}
+                      cx={CENTER}
+                      cy={CENTER}
+                      r={((90 - alt) / (whole ? 180 : 90)) * MAP_RADIUS}
+                      fill="none"
+                      stroke="#8296bf19"
+                      strokeDasharray="3 6"
+                    />
+                  ))}
+                <path
+                  d={`M37 300H563M300 37V563`}
+                  stroke={gridVisible ? '#8296bf20' : 'transparent'}
                   strokeDasharray="3 6"
                 />
-              ))}
-            <path
-              d={`M37 300H563M300 37V563`}
-              stroke={gridVisible ? '#8296bf20' : 'transparent'}
-              strokeDasharray="3 6"
-            />
-            <g className="sky-cardinals">
-              <text
-                x="300"
-                y="22"
-              >
-                北 N
-              </text>
-              <text
-                x="300"
-                y="590"
-              >
-                南 S
-              </text>
-              <text
-                x="16"
-                y="304"
-                transform="rotate(-90 16 304)"
-              >
-                东 E
-              </text>
-              <text
-                x="584"
-                y="304"
-                transform="rotate(90 584 304)"
-              >
-                西 W
-              </text>
-            </g>
-            {!focused && !camera.manual && (
-              <circle
-                cx={CENTER}
-                cy={CENTER}
-                r="3"
-                fill="#d9b987"
-              />
-            )}
-            <text
-              x="307"
-              y="290"
-              className="sky-zenith"
-            >
-              天顶
-            </text>
-            {lines &&
-              lineSegments.map(
-                ({ group, paths }) =>
-                  (!focused || selected.id === group.id) &&
-                  (filter === 'all' ||
-                    filter === 'group' ||
-                    selected.id === group.id) && (
-                    <g
-                      key={group.id}
-                      className={
-                        selected.id === group.id
-                          ? 'sky-constellation selected'
-                          : 'sky-constellation'
-                      }
-                    >
-                      {paths.map((d, i) => (
-                        <path
-                          key={i}
-                          d={d}
-                        />
-                      ))}
-                    </g>
-                  ),
-              )}
-            <SkyStarfield
-              glyphs={starGlyphs}
-              active={selectedMembers}
-              scale={markerScale}
-              select={(star) => selectTarget(star, true)}
-            />
-            {focused &&
-              selected.kind === 'group' &&
-              selected.members.map((hr, i) => {
-                const pos = starPositions.get(hr)!;
-                if (!whole && pos.altitude < 0) return null;
-                const p = project(pos, whole);
-                return (
+                <g className="sky-cardinals">
                   <text
-                    key={hr}
-                    className="sky-member-label"
-                    x={p.x + 4}
-                    y={p.y + (i % 2 ? -6 : 10)}
+                    x="300"
+                    y="22"
                   >
-                    {starLabel(hr)}
+                    北 N
                   </text>
-                );
-              })}
-            {SKY_GALAXIES.map((galaxy) => {
-              if (focused && selected.id !== galaxy.id) return null;
-              const position = galaxyPositions.get(galaxy.id)!;
-              if (
-                (!whole && position.altitude < 0) ||
-                (!['all', 'galaxy'].includes(filter) &&
-                  selected.id !== galaxy.id)
-              )
-                return null;
-              const p = project(position, whole),
-                active = selected.id === galaxy.id;
-              return (
-                <g
-                  key={galaxy.id}
-                  transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
-                  className={active ? 'sky-galaxy selected' : 'sky-galaxy'}
-                  opacity={position.altitude < 0 && !active ? 0.45 : 1}
-                  onClick={() => selectTarget(galaxy, true)}
-                >
-                  <circle
-                    r="11"
-                    fill="transparent"
-                  />
-                  {active && (
-                    <circle
-                      r="10"
-                      fill="none"
-                      stroke="#efd7a7"
-                      strokeWidth="0.7"
-                      strokeDasharray="2 2"
-                    />
-                  )}
-                  <ellipse
-                    rx="6"
-                    ry="3.5"
-                    transform="rotate(-30)"
-                  />
-                  <circle
-                    r="1.4"
-                    fill="#ecd6ad"
-                  />
-                  {((labels &&
-                    !focused &&
-                    (filter === 'galaxy' || selected.kind === 'galaxy')) ||
-                    active) && (
-                    <text
-                      x="9"
-                      y="-4"
-                    >
-                      {galaxy.id}
-                    </text>
-                  )}
-                  <title>{galaxy.name}</title>
-                </g>
-              );
-            })}
-            {labels &&
-              SKY_GROUPS.map((group) => {
-                if (focused && selected.id !== group.id) return null;
-                if (
-                  !['all', 'group'].includes(filter) &&
-                  selected.id !== group.id
-                )
-                  return null;
-                const p = targetLabel(group);
-                return (
-                  p && (
-                    <text
-                      key={group.id}
-                      className={
-                        selected.id === group.id
-                          ? 'sky-group-label selected'
-                          : 'sky-group-label'
-                      }
-                      x={p.x}
-                      y={p.y - 10}
-                      onClick={() => selectTarget(group, true)}
-                    >
-                      {group.name}
-                    </text>
-                  )
-                );
-              })}
-            {selected.kind === 'star' &&
-              (whole || selectedPosition!.altitude >= 0) &&
-              (() => {
-                const p = project(selectedPosition!, whole);
-                return (
-                  <g
-                    transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
-                    className="sky-focus-marker"
+                  <text
+                    x="300"
+                    y="590"
                   >
-                    <circle r="10" />
-                    <text
-                      x="12"
-                      y="-8"
+                    南 S
+                  </text>
+                  <text
+                    x="16"
+                    y="304"
+                    transform="rotate(-90 16 304)"
+                  >
+                    东 E
+                  </text>
+                  <text
+                    x="584"
+                    y="304"
+                    transform="rotate(90 584 304)"
+                  >
+                    西 W
+                  </text>
+                </g>
+                {!focused && !camera.manual && (
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r="3"
+                    fill="#d9b987"
+                  />
+                )}
+                <text
+                  x="307"
+                  y="290"
+                  className="sky-zenith"
+                >
+                  天顶
+                </text>
+                {lines &&
+                  lineSegments.map(
+                    ({ group, paths }) =>
+                      (!focused || selected.id === group.id) &&
+                      (filter === 'all' ||
+                        filter === 'group' ||
+                        selected.id === group.id) && (
+                        <g
+                          key={group.id}
+                          className={
+                            selected.id === group.id
+                              ? 'sky-constellation selected'
+                              : 'sky-constellation'
+                          }
+                        >
+                          {paths.map((d, i) => (
+                            <path
+                              key={i}
+                              d={d}
+                            />
+                          ))}
+                        </g>
+                      ),
+                  )}
+                <SkyStarfield
+                  glyphs={starGlyphs}
+                  active={selectedMembers}
+                  scale={markerScale}
+                  select={(star) => selectTarget(star, true)}
+                />
+                {focused &&
+                  selected.kind === 'group' &&
+                  selected.members.map((hr, i) => {
+                    const pos = starPositions.get(hr)!;
+                    if (!whole && pos.altitude < 0) return null;
+                    const p = project(pos, whole);
+                    return (
+                      <text
+                        key={hr}
+                        className="sky-member-label"
+                        x={p.x + 4}
+                        y={p.y + (i % 2 ? -6 : 10)}
+                      >
+                        {starLabel(hr)}
+                      </text>
+                    );
+                  })}
+                {SKY_GALAXIES.map((galaxy) => {
+                  if (focused && selected.id !== galaxy.id) return null;
+                  const position = galaxyPositions.get(galaxy.id)!;
+                  if (
+                    (!whole && position.altitude < 0) ||
+                    (!['all', 'galaxy'].includes(filter) &&
+                      selected.id !== galaxy.id)
+                  )
+                    return null;
+                  const p = project(position, whole),
+                    active = selected.id === galaxy.id;
+                  return (
+                    <g
+                      key={galaxy.id}
+                      transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
+                      className={active ? 'sky-galaxy selected' : 'sky-galaxy'}
+                      opacity={position.altitude < 0 && !active ? 0.45 : 1}
+                      onClick={() => selectTarget(galaxy, true)}
                     >
-                      {selected.name}
-                    </text>
-                  </g>
-                );
-              })()}
-          </svg>
-          <div
-            className="sky-zoom-controls"
-            aria-label="星图缩放控制"
-          >
-            <button
-              aria-label="缩小星图"
-              title="缩小（−）"
-              disabled={camera.isMin}
-              onClick={() => camera.zoomBy(1 / 1.35)}
-            >
-              <ZoomOut size={18} />
-            </button>
-            <output aria-label="星图缩放比例">{`${(600 / camera.viewport.size).toFixed(1)}×`}</output>
-            <button
-              aria-label="放大星图"
-              title="放大（+）"
-              disabled={camera.isMax}
-              onClick={() => camera.zoomBy(1.35)}
-            >
-              <ZoomIn size={18} />
-            </button>
-            <button
-              aria-label="适配星图总览"
-              title="适配总览（Home）"
-              disabled={camera.isMin && !focused}
-              onClick={resetOverview}
-            >
-              <Maximize2 size={17} />
-            </button>
-          </div>
+                      <circle
+                        r="11"
+                        fill="transparent"
+                      />
+                      {active && (
+                        <circle
+                          r="10"
+                          fill="none"
+                          stroke="#efd7a7"
+                          strokeWidth="0.7"
+                          strokeDasharray="2 2"
+                        />
+                      )}
+                      <ellipse
+                        rx="6"
+                        ry="3.5"
+                        transform="rotate(-30)"
+                      />
+                      <circle
+                        r="1.4"
+                        fill="#ecd6ad"
+                      />
+                      {((labels &&
+                        !focused &&
+                        (filter === 'galaxy' || selected.kind === 'galaxy')) ||
+                        active) && (
+                        <text
+                          x="9"
+                          y="-4"
+                        >
+                          {galaxy.id}
+                        </text>
+                      )}
+                      <title>{galaxy.name}</title>
+                    </g>
+                  );
+                })}
+                {labels &&
+                  SKY_GROUPS.map((group) => {
+                    if (focused && selected.id !== group.id) return null;
+                    if (
+                      !['all', 'group'].includes(filter) &&
+                      selected.id !== group.id
+                    )
+                      return null;
+                    const p = targetLabel(group);
+                    return (
+                      p && (
+                        <text
+                          key={group.id}
+                          className={
+                            selected.id === group.id
+                              ? 'sky-group-label selected'
+                              : 'sky-group-label'
+                          }
+                          x={p.x}
+                          y={p.y - 10}
+                          onClick={() => selectTarget(group, true)}
+                        >
+                          {group.name}
+                        </text>
+                      )
+                    );
+                  })}
+                {selected.kind === 'star' &&
+                  (whole || selectedPosition!.altitude >= 0) &&
+                  (() => {
+                    const p = project(selectedPosition!, whole);
+                    return (
+                      <g
+                        transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
+                        className="sky-focus-marker"
+                      >
+                        <circle r="10" />
+                        <text
+                          x="12"
+                          y="-8"
+                        >
+                          {selected.name}
+                        </text>
+                      </g>
+                    );
+                  })()}
+              </svg>
+              <div
+                className="sky-zoom-controls"
+                aria-label="星图缩放控制"
+              >
+                <button
+                  aria-label="缩小星图"
+                  title="缩小（−）"
+                  disabled={camera.isMin}
+                  onClick={() => camera.zoomBy(1 / 1.35)}
+                >
+                  <ZoomOut size={18} />
+                </button>
+                <output aria-label="星图缩放比例">{`${(600 / camera.viewport.size).toFixed(1)}×`}</output>
+                <button
+                  aria-label="放大星图"
+                  title="放大（+）"
+                  disabled={camera.isMax}
+                  onClick={() => camera.zoomBy(1.35)}
+                >
+                  <ZoomIn size={18} />
+                </button>
+                <button
+                  aria-label="适配星图总览"
+                  title="适配总览（Home）"
+                  disabled={camera.isMin && !focused}
+                  onClick={resetOverview}
+                >
+                  <Maximize2 size={17} />
+                </button>
+              </div>
+            </>
+          )}
           <div className="sky-quick-time">
             <span
               className="sky-quick-mode"
@@ -839,9 +924,11 @@ export default function SkyExplorer() {
           <div className="sky-map-note">
             <Compass size={14} />
             <span>
-              {focused
-                ? '局部放大 · 可继续滚轮或双指缩放、拖拽平移'
-                : `滚轮 / 双指缩放 · 拖拽平移 · 东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}
+              {panorama
+                ? '拖动环视 360° · 滚轮 / 双指缩放 · 几何地平线 · 仅位置示意，不预测肉眼可见性'
+                : focused
+                  ? '局部放大 · 可继续滚轮或双指缩放、拖拽平移'
+                  : `滚轮 / 双指缩放 · 拖拽平移 · 东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}
             </span>
           </div>
         </section>

@@ -3557,3 +3557,162 @@ button,
     padding-top: 8px;
   }
 }
+
+/* Rectilinear observer-centered sky; unlike the azimuthal overview, the
+   canvas fills a rectangle without stretching the spherical coordinates. */
+.sky-panorama {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #030811;
+  border-radius: 13px;
+  border: 1px solid #778ca027;
+}
+.sky-panorama canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+.sky-panorama canvas.is-dragging {
+  cursor: grabbing;
+}
+.sky-panorama-hud {
+  position: absolute;
+  pointer-events: none;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid #a7bcd32b;
+  border-radius: 10px;
+  background: #09121de6;
+  color: #afc1d5;
+  font-size: 11px;
+}
+.sky-panorama-hud strong {
+  color: #f0d9ad;
+}
+.sky-panorama .sky-panorama-zoom {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 2;
+}
+.sky-panorama-notice {
+  position: absolute;
+  z-index: 5;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  background: #121e2c;
+  border: 1px solid #d9b98766;
+  padding: 10px;
+  border-radius: 10px;
+  color: #edce9b;
+  font-size: 12px;
+}
+.sky-panorama-notice button {
+  color: #fff;
+  text-decoration: underline;
+}
+.sky-view-switch {
+  border-color: #b7a07c77 !important;
+  color: #ecd4a8 !important;
+}
+@media (min-width: 900px) {
+  .sky-workbench.is-panorama .sky-panorama {
+    position: absolute;
+    inset: 88px 8px 86px;
+  }
+  .sky-workbench.is-panorama
+    .sky-map-panel:has(.sky-display-settings)
+    .sky-panorama {
+    top: 136px;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-panorama {
+    inset: 72px 0 53px;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .sky-workbench.is-immersive.is-panorama
+    .sky-map-panel:has(.sky-display-settings)
+    .sky-panorama {
+    top: 116px;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-grid {
+    margin-inline: -12px;
+  }
+}
+@media (max-width: 899px) {
+  .sky-workbench.is-panorama .sky-panorama {
+    height: clamp(310px, 58dvh, 630px);
+    margin-block: 12px;
+  }
+  .sky-workbench.is-panorama.is-immersive .sky-panorama {
+    height: max(320px, calc(100dvh - 220px));
+  }
+  .sky-panorama-notice {
+    top: 155px;
+  }
+}
+
+/* Immersive panorama removes the surrounding chrome; exit and observation
+   controls stay available, with no browser fullscreen permission required. */
+.app-shell:has(.sky-workbench.is-immersive.is-panorama) .topbar {
+  display: none;
+}
+.sky-workbench.is-immersive.is-panorama .sky-heading {
+  padding-inline: 10px;
+}
+@media (min-width: 900px) {
+  .sky-workbench.is-immersive.is-panorama .sky-map-panel {
+    height: calc(100dvh - 62px);
+    max-height: none;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-panorama {
+    inset: 80px 0 48px;
+  }
+}
+@media (max-width: 899px) {
+  .sky-workbench.is-panorama:not(.is-immersive) .sky-heading > div:first-child {
+    display: none;
+  }
+  .sky-workbench.is-panorama .sky-map-toolbar {
+    align-items: center;
+  }
+  .sky-workbench.is-panorama .sky-selected-summary .eyebrow {
+    display: none;
+  }
+  .sky-workbench.is-panorama .sky-map-controls {
+    max-width: 65%;
+  }
+  .sky-workbench.is-panorama .sky-panorama {
+    height: max(240px, calc(100dvh - 310px));
+    margin-block: 5px;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-panorama {
+    height: max(260px, calc(100dvh - 205px));
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-grid {
+    margin-inline: -12px;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-map-panel {
+    padding: 8px 4px;
+    border-radius: 0;
+  }
+  .sky-workbench.is-immersive.is-panorama .sky-map-note {
+    display: none;
+  }
+}
+.sky-workbench.is-panorama .sky-panorama .sky-panorama-zoom {
+  bottom: 12px;
+  right: 12px;
+}
