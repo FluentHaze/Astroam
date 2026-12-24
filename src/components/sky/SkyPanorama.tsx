@@ -201,8 +201,8 @@ export function SkyPanorama({
         active = selected.id === star.id,
         member =
           selected.kind === 'group' && selected.members.includes(star.hr);
-      const r = active ? 3 : member ? 2.5 : a.radius;
-      ctx.globalAlpha = active || member ? 1 : a.opacity;
+      const r = active ? 3 : member ? 2.5 : a.radius * 1.14;
+      ctx.globalAlpha = active || member ? 1 : Math.min(1, a.opacity * 1.36);
       ctx.fillStyle = a.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);

@@ -3716,3 +3716,567 @@ button,
   bottom: 12px;
   right: 12px;
 }
+
+/* Observatory workspace: the celestial view is the application surface.
+   Every control is an overlay; opening the object drawer never resizes the
+   projection or changes its focal length. */
+.app-shell.sky-fullscreen-app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #040911;
+}
+.sky-fullscreen-app .sky-explorer,
+.sky-fullscreen-app .sky-edge,
+.sky-fullscreen-app .sky-edge .sky-grid,
+.sky-fullscreen-app .sky-edge .sky-map-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.sky-fullscreen-app .topbar {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 63px;
+  min-height: 0;
+  padding: 0 20px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 22px;
+  border: 0;
+  background: linear-gradient(#03060de8, transparent);
+  pointer-events: none;
+}
+.sky-fullscreen-app .topbar > * {
+  pointer-events: auto;
+}
+.sky-fullscreen-app .topbar .brand {
+  gap: 8px;
+}
+.sky-fullscreen-app .topbar .brand > svg {
+  width: 21px;
+  height: 21px;
+  padding: 5px;
+  border-radius: 10px;
+}
+.sky-fullscreen-app .topbar .brand > span:first-of-type {
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+.sky-fullscreen-app .topbar .brand-divider,
+.sky-fullscreen-app .topbar .brand-subtitle {
+  display: none;
+}
+.sky-fullscreen-app .topbar .mode-tabs {
+  padding: 3px;
+  border-radius: 9px;
+  background: #09101ad6;
+}
+.sky-fullscreen-app .topbar .mode-tab {
+  padding: 7px 12px;
+  min-height: 34px;
+}
+.sky-fullscreen-app .topbar .help-button {
+  margin-left: auto;
+}
+.sky-fullscreen-app .sky-edge .sky-heading {
+  position: absolute;
+  z-index: 32;
+  top: 11px;
+  right: 130px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.sky-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sky-fullscreen-app .sky-edge .sky-location {
+  min-width: 0;
+  gap: 5px;
+}
+.sky-fullscreen-app .sky-edge .sky-location > button {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 5px 10px;
+  background: #09111bd9;
+  backdrop-filter: blur(12px);
+}
+.sky-fullscreen-app .sky-edge .sky-location-trigger small {
+  font-size: 9px;
+}
+.sky-fullscreen-app .sky-edge .sky-location-form {
+  top: calc(100% + 8px);
+}
+.sky-fullscreen-app .sky-edge .sky-panorama,
+.sky-fullscreen-app .sky-edge .sky-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  z-index: 0;
+}
+.sky-fullscreen-app .sky-edge .sky-map-toolbar {
+  position: absolute;
+  top: 68px;
+  left: 20px;
+  right: auto;
+  z-index: 11;
+  margin: 0;
+  padding: 0;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  pointer-events: none;
+}
+.sky-fullscreen-app .sky-map-controls {
+  width: auto;
+  max-width: none;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  pointer-events: auto;
+}
+.sky-fullscreen-app .sky-map-controls button {
+  min-height: 39px;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 9px;
+  background: #09111bdc;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px #0002;
+}
+.sky-fullscreen-app .sky-map-controls .sky-open-directory {
+  display: inline-flex;
+  min-width: 150px;
+  justify-content: flex-start;
+  color: #f1ddbd;
+  border-color: #c5ac7b44;
+}
+.sky-fullscreen-app .sky-open-directory kbd {
+  margin-left: auto;
+  color: #a2adba;
+  font-size: 11px;
+}
+.sky-fullscreen-app .sky-edge .sky-display-settings {
+  position: absolute;
+  z-index: 15;
+  top: 116px;
+  left: 20px;
+  right: auto;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  background: #101a25f5;
+  backdrop-filter: blur(18px);
+}
+.sky-fullscreen-app .sky-edge .sky-panorama-hud {
+  left: auto;
+  right: 20px;
+  top: 69px;
+  background: #0a1421ba;
+  border-color: #8ba6c224;
+  font-variant-numeric: tabular-nums;
+}
+.sky-fullscreen-app .sky-edge .sky-current-target {
+  position: absolute;
+  z-index: 8;
+  left: 20px;
+  bottom: 84px;
+  max-width: min(315px, 54vw);
+  min-height: 70px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 17px;
+  background: #080f19b8;
+  border: 1px solid #9eb4d226;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px #0002;
+}
+.sky-fullscreen-app .sky-current-target:hover {
+  background: #111e2edc;
+  border-color: #e4c4924f;
+}
+.sky-fullscreen-app .sky-current-target .eyebrow {
+  font-size: 9px;
+  color: #d5bb90;
+}
+.sky-fullscreen-app .sky-current-target strong {
+  font-size: 18px;
+  font-weight: 580;
+  color: #f0e6d4;
+}
+.sky-fullscreen-app .sky-current-target .sky-selected-status {
+  font-size: 11px;
+}
+.sky-fullscreen-app .sky-edge .sky-quick-time {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  right: auto;
+  z-index: 9;
+  width: auto;
+  max-width: calc(100% - 40px);
+  gap: 4px;
+  margin: 0;
+  padding: 5px 7px;
+  border: 1px solid #91a7c62a;
+  background: #09121cda;
+  backdrop-filter: blur(12px);
+  border-radius: 12px;
+}
+.sky-fullscreen-app .sky-quick-time button {
+  min-height: 34px;
+  padding: 4px 7px;
+}
+.sky-fullscreen-app .sky-quick-time span {
+  margin: 0;
+}
+.sky-fullscreen-app .sky-edge .sky-zoom-controls,
+.sky-fullscreen-app .sky-edge .sky-panorama .sky-panorama-zoom {
+  position: absolute;
+  z-index: 9;
+  bottom: 20px;
+  right: 20px;
+  left: auto;
+  background: #09121cda;
+  border: 1px solid #91a7c62a;
+  backdrop-filter: blur(12px);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #0004;
+}
+.sky-fullscreen-app .sky-edge .sky-map-legend {
+  display: none;
+}
+.sky-fullscreen-app .sky-edge .sky-map-note {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  right: auto;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95vw;
+  margin: 0;
+  padding: 0;
+  color: #7890a7;
+  font-size: 10px;
+  pointer-events: none;
+}
+.sky-fullscreen-app .sky-edge .sky-panorama-notice {
+  top: 136px;
+  z-index: 19;
+}
+.sky-fullscreen-app .sky-edge .sky-side {
+  position: absolute;
+  z-index: 20;
+  top: 122px;
+  bottom: 83px;
+  right: 20px;
+  width: min(350px, 34vw);
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  border: 1px solid #9eb5cf40;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #0c1724f2, #07101bf0);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 16px 52px #0008;
+  overflow: hidden;
+}
+.sky-fullscreen-app .sky-edge .sky-side[hidden] {
+  display: none;
+}
+.sky-fullscreen-app .sky-edge .sky-side:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.sky-fullscreen-app .sky-edge .sky-side-tabs {
+  padding: 5px 10px 0;
+  gap: 5px;
+  align-items: center;
+}
+.sky-fullscreen-app .sky-edge .sky-side-tabs .sky-close-drawer {
+  flex: 0 0 38px;
+  min-height: 38px;
+  border-radius: 9px;
+  border: 0;
+}
+.sky-fullscreen-app .sky-edge .sky-side-tabs .sky-close-drawer:hover {
+  background: #a5b9d017;
+}
+.sky-fullscreen-app .sky-edge .sky-side .sky-catalog {
+  max-height: none;
+  min-height: 0;
+}
+.sky-fullscreen-app .sky-edge .sky-side .sky-details {
+  max-height: none;
+  min-height: 0;
+}
+.sky-fullscreen-app .sky-time-expander {
+  position: absolute;
+  z-index: 25;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  margin: 0;
+  background: #09121cda;
+  border: 1px solid #91a7c62a;
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+}
+.sky-fullscreen-app .sky-time-expander summary {
+  color: #acbdcc;
+  font-size: 12px;
+  padding: 12px 15px;
+  min-height: 41px;
+}
+.sky-fullscreen-app .sky-time-expander[open] {
+  width: min(680px, calc(100vw - 30px));
+}
+.sky-fullscreen-app .sky-time-expander .time-controller {
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+.sky-fullscreen-app .sky-explorer .help-panel {
+  position: absolute;
+  z-index: 40;
+  top: 65px;
+  right: 14px;
+  max-height: calc(100dvh - 86px);
+  overflow-y: auto;
+}
+.sky-fullscreen-app .app-footer {
+  display: none;
+}
+@media (max-width: 767px) {
+  .sky-fullscreen-app .topbar {
+    height: 49px;
+    padding: 0 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .sky-fullscreen-app .topbar .brand > span:first-of-type {
+    display: none;
+  }
+  .sky-fullscreen-app .topbar .brand > svg {
+    width: 20px;
+    height: 20px;
+    padding: 6px;
+  }
+  .sky-fullscreen-app .topbar .mode-tabs {
+    width: auto;
+    min-width: 0;
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+  .sky-fullscreen-app .topbar .mode-tab {
+    padding: 6px 8px;
+    font-size: 11px;
+    min-height: 33px;
+    gap: 4px;
+  }
+  .sky-fullscreen-app .topbar .help-button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px;
+  }
+  .sky-fullscreen-app .topbar .help-button span {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-heading {
+    top: 54px;
+    left: 10px;
+    right: auto;
+  }
+  .sky-fullscreen-app .sky-edge .sky-location > button {
+    min-height: 37px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-location-trigger small {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-location-form {
+    left: 0;
+    right: auto;
+  }
+  .sky-fullscreen-app .sky-edge .sky-panorama-hud {
+    top: 55px;
+    right: 10px;
+    padding: 9px 8px;
+    font-size: 10px;
+    gap: 5px;
+  }
+  .sky-fullscreen-app .sky-panorama-hud svg {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-panorama-hud span {
+    font-size: 9px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-toolbar {
+    top: 99px;
+    left: 10px;
+    max-width: calc(100% - 20px);
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-controls {
+    gap: 5px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-controls button {
+    min-height: 35px;
+    padding: 6px 8px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .sky-fullscreen-app .sky-map-controls .sky-open-directory {
+    min-width: 84px;
+  }
+  .sky-fullscreen-app .sky-open-directory kbd {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-display-settings {
+    top: 144px;
+    left: 10px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-current-target {
+    left: 10px;
+    bottom: 114px;
+    min-height: 56px;
+    padding: 8px 10px;
+  }
+  .sky-fullscreen-app .sky-current-target strong {
+    font-size: 15px;
+  }
+  .sky-fullscreen-app .sky-current-target .sky-selected-status {
+    font-size: 9px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-quick-time {
+    bottom: 14px;
+    left: 10px;
+    padding: 3px 5px;
+    max-width: calc(100% - 20px);
+  }
+  .sky-fullscreen-app .sky-quick-time span {
+    font-size: 9px;
+  }
+  .sky-fullscreen-app .sky-quick-time button {
+    min-height: 34px;
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+  .sky-fullscreen-app .sky-edge .sky-zoom-controls,
+  .sky-fullscreen-app .sky-edge .sky-panorama .sky-panorama-zoom {
+    bottom: 64px;
+    right: 10px;
+    min-height: 38px;
+  }
+  .sky-fullscreen-app .sky-time-expander {
+    left: auto;
+    right: 10px;
+    transform: none;
+    bottom: 14px;
+  }
+  .sky-fullscreen-app .sky-time-expander summary {
+    font-size: 10px;
+    padding: 10px 8px;
+    min-height: 39px;
+  }
+  .sky-fullscreen-app .sky-time-expander[open] {
+    width: calc(100vw - 20px);
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-note {
+    bottom: 2px;
+    font-size: 8px;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-note svg {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-side {
+    top: auto;
+    width: calc(100% - 20px);
+    height: min(46dvh, 430px);
+    bottom: 110px;
+    right: 10px;
+    border-radius: 15px;
+  }
+  .sky-fullscreen-app .sky-edge.has-drawer .sky-current-target {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-panorama-notice {
+    top: 150px;
+    left: 50%;
+    max-width: 90%;
+  }
+}
+
+/* The compact floating control strips supersede older desktop/mobile grids. */
+.sky-fullscreen-app .sky-edge .sky-map-toolbar > .sky-map-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sky-fullscreen-app .sky-edge .sky-panorama .sky-panorama-zoom,
+.sky-fullscreen-app .sky-edge .sky-zoom-controls {
+  width: max-content;
+}
+@media (max-width: 767px) {
+  .sky-fullscreen-app .topbar .mode-tabs {
+    order: 0;
+    flex: 0 1 auto;
+  }
+  .sky-fullscreen-app .topbar .mode-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+  .sky-fullscreen-app .topbar .help-button {
+    order: 1;
+  }
+  .sky-fullscreen-app .sky-edge .sky-current-target .eyebrow {
+    display: block;
+  }
+  .sky-fullscreen-app .sky-edge .sky-current-target {
+    max-width: 42vw;
+  }
+  .sky-fullscreen-app .sky-edge .sky-panorama .sky-panorama-zoom,
+  .sky-fullscreen-app .sky-edge .sky-zoom-controls {
+    width: max-content;
+  }
+}
+@media (max-width: 767px) {
+  .sky-fullscreen-app .sky-edge .sky-map-toolbar > .sky-map-controls {
+    max-width: none;
+  }
+  .sky-fullscreen-app .sky-edge .sky-map-toolbar {
+    width: calc(100% - 20px);
+  }
+}

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,7 +13,8 @@ import {
   LocateFixed,
   MapPin,
   Maximize2,
-  Eye,
+  X,
+  SlidersHorizontal,
   ZoomIn,
   ZoomOut,
   Search,
@@ -92,14 +94,30 @@ export default function SkyExplorer() {
   const [side, setSide] = useState<'catalog' | 'detail'>('catalog');
   const [focused, setFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [immersive, setImmersive] = useState(false);
-  const [gridVisible, setGridVisible] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const directoryTrigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [gridVisible, setGridVisible] = useState(false);
   const [whole, setWhole] = useState(false);
   const [panorama, setPanorama] = useState(true);
   const [panoramaView, setPanoramaView] = useState(INITIAL_PANORAMA);
   const [panoramaNotice, setPanoramaNotice] = useState('');
   const [lines, setLines] = useState(true);
   const [labels, setLabels] = useState(true);
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || document.getElementById('operation-guide'))
+        return;
+      if (editing) setEditing(false);
+      else if (settingsOpen) setSettingsOpen(false);
+      else if (drawerOpen) {
+        setDrawerOpen(false);
+        directoryTrigger.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [editing, settingsOpen, drawerOpen]);
   const horizontal = useMemo(
     () => makeHorizontal(utcMs, location),
     [utcMs, location],
@@ -235,6 +253,7 @@ export default function SkyExplorer() {
     setSelected(target);
     setPanoramaNotice('');
     setSide('detail');
+    setDrawerOpen(true);
     setFocused(false);
   }
   function selectNearestStar(event: React.MouseEvent<SVGSVGElement>) {
@@ -277,12 +296,10 @@ export default function SkyExplorer() {
       }
       setPanoramaNotice('');
       setPanoramaView(next);
+      setDrawerOpen(false);
       setLines(true);
       setLabels(true);
-      mapRef.current?.scrollIntoView({
-        block: 'nearest',
-        behavior: reduced ? 'auto' : 'smooth',
-      });
+      mapRef.current?.focus({ preventScroll: true });
       return;
     }
     const nextWhole =
@@ -290,6 +307,7 @@ export default function SkyExplorer() {
       (selected.kind === 'group'
         ? above < selected.members.length
         : (selectedPosition?.altitude ?? 0) < 0);
+    setDrawerOpen(false);
     camera.focusTo(targetViewport(nextWhole), !reduced && nextWhole === whole);
     if (nextWhole !== whole) setWhole(nextWhole);
     setLines(true);
@@ -332,23 +350,11 @@ export default function SkyExplorer() {
   }
   return (
     <div
-      className={`sky-workbench ${immersive ? 'is-immersive' : ''} ${panorama ? 'is-panorama' : ''}`}
+      className={`sky-workbench sky-edge ${drawerOpen ? 'has-drawer' : ''} ${panorama ? 'is-panorama' : ''}`}
     >
       <section className="sky-heading">
-        <div>
-          <span className="eyebrow mission-label">NIGHT SKY OBSERVATORY</span>
-          <h1>今夜，向宇宙出发。</h1>
-          <p>真实星表 · 5,080 颗恒星 · 七个深空星系 · 当地地平坐标</p>
-        </div>
+        <h1 className="sky-sr">真实星空观测台</h1>
         <div className="sky-location">
-          <button
-            className="sky-immersive-toggle"
-            aria-pressed={immersive}
-            onClick={() => setImmersive((v) => !v)}
-          >
-            <Eye size={16} />
-            <span>{immersive ? '退出沉浸' : '沉浸视图'}</span>
-          </button>
           <button
             className="sky-location-trigger"
             onClick={openLocation}
@@ -444,44 +450,23 @@ export default function SkyExplorer() {
           aria-label="真实星空星图"
         >
           <div className="sky-map-toolbar">
-            <div className="sky-selected-summary">
-              <span className="eyebrow">
-                {`${kinds[selected.kind]} · ${panorama ? '全景观星' : focused ? '局部导览' : camera.manual ? '自由星图' : whole ? '全天星图' : '地平星图'}`}
-              </span>
-              <strong>{selected.name}</strong>
-              <span className="sky-selected-status">
-                {selected.kind === 'group'
-                  ? `${above}/${selected.members.length} 颗位于地平线上方`
-                  : `${direction(selectedPosition!.azimuth)}方 · 高度 ${selectedPosition!.altitude.toFixed(1)}°`}
-              </span>
-            </div>
             <div className="sky-map-controls">
               <button
+                ref={directoryTrigger}
                 className="sky-open-directory"
+                aria-expanded={drawerOpen && side === 'catalog'}
                 onClick={() => {
                   setSide('catalog');
-                  setImmersive(false);
-                  requestAnimationFrame(() => {
-                    sideRef.current?.scrollIntoView({
-                      block: 'start',
-                      behavior: reduced ? 'auto' : 'smooth',
-                    });
-                    sideRef.current?.focus({ preventScroll: true });
-                  });
+                  setDrawerOpen(true);
+                  requestAnimationFrame(() =>
+                    searchInput.current?.focus({ preventScroll: true }),
+                  );
                 }}
               >
-                选目标
+                <Search size={16} />
+                <span>搜索天体</span>
+                <kbd>⌕</kbd>
               </button>
-              {immersive && (
-                <button
-                  onClick={() => {
-                    setImmersive(false);
-                    setSide('detail');
-                  }}
-                >
-                  目标详情
-                </button>
-              )}
               <button
                 aria-pressed={panorama}
                 className="sky-view-switch"
@@ -513,10 +498,27 @@ export default function SkyExplorer() {
                 aria-expanded={settingsOpen}
                 onClick={() => setSettingsOpen((v) => !v)}
               >
-                显示设置
+                <SlidersHorizontal size={15} />
+                <span>显示设置</span>
               </button>
             </div>
           </div>
+          <button
+            className="sky-selected-summary sky-current-target"
+            aria-label="查看当前目标详情"
+            onClick={() => {
+              setSide('detail');
+              setDrawerOpen(true);
+            }}
+          >
+            <span className="eyebrow">{`${kinds[selected.kind]} · 当前目标`}</span>
+            <strong>{selected.name}</strong>
+            <span className="sky-selected-status">
+              {selected.kind === 'group'
+                ? `${above}/${selected.members.length} 颗位于地平线上方`
+                : `${direction(selectedPosition!.azimuth)}方 · 高度 ${selectedPosition!.altitude.toFixed(1)}°`}
+            </span>
+          </button>
           {settingsOpen && (
             <div className="sky-display-settings">
               <button
@@ -564,6 +566,7 @@ export default function SkyExplorer() {
                   <button
                     onClick={() => {
                       setPanorama(false);
+                      setDrawerOpen(false);
                       setWhole(true);
                       setPanoramaNotice('');
                       resetOverview();
@@ -934,7 +937,7 @@ export default function SkyExplorer() {
         </section>
         <div
           className="sky-side panel"
-          hidden={immersive}
+          hidden={!drawerOpen}
           ref={sideRef}
           tabIndex={-1}
         >
@@ -954,6 +957,17 @@ export default function SkyExplorer() {
             >
               目标详情
             </button>
+            <button
+              className="sky-close-drawer"
+              aria-label="关闭星空面板"
+              title="关闭（Esc）"
+              onClick={() => {
+                setDrawerOpen(false);
+                directoryTrigger.current?.focus();
+              }}
+            >
+              <X size={18} />
+            </button>
           </div>
           <nav
             aria-label="星空目录"
@@ -964,6 +978,7 @@ export default function SkyExplorer() {
               <Search size={16} />
               <input
                 aria-label="搜索星空目标"
+                ref={searchInput}
                 placeholder="北斗七星 / M31 / Vega"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

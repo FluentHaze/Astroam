@@ -89,7 +89,7 @@ export default function App() {
   }, [help, closeHelp, view]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${view === 'sky' ? 'sky-fullscreen-app' : ''}`}>
       <header className="topbar">
         <a
           className="brand"
@@ -134,6 +134,7 @@ export default function App() {
         <button
           ref={helpTrigger}
           className="help-button"
+          aria-label="操作指南"
           onClick={() => (help ? closeHelp() : setHelp(true))}
           aria-expanded={help}
           aria-controls={help ? 'operation-guide' : undefined}
@@ -342,7 +343,7 @@ export default function App() {
       </main>
       {view === 'sky' ? (
         <details className="sky-time-expander panel">
-          <summary>完整时间控制 · 日期、倍率与播放</summary>
+          <summary>日期与倍率</summary>
           <TimeController />
         </details>
       ) : (
