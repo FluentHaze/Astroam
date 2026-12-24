@@ -204,6 +204,7 @@ test('real sky catalog separates asterisms, stars and galaxies, and keeps the so
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '目标详情', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '北斗七星', exact: true }),
   ).toBeVisible();
@@ -215,6 +216,7 @@ test('real sky catalog separates asterisms, stars and galaxies, and keeps the so
   await expect(
     page.getByRole('heading', { name: '天枢', exact: true }),
   ).toBeVisible();
+  await page.getByRole('button', { name: '目标目录', exact: true }).click();
   await page.getByRole('button', { name: '星系', exact: true }).click();
   await page.getByRole('textbox', { name: '搜索星空目标' }).fill('M31');
   await page.getByRole('button', { name: /仙女座星系/ }).click();
@@ -222,6 +224,18 @@ test('real sky catalog separates asterisms, stars and galaxies, and keeps the so
     page.getByRole('heading', { name: '仙女座星系', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('2.5 百万光年', { exact: true })).toBeVisible();
+  await expect(page.getByText('178 × 63 角分', { exact: true })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'M33 三角座星系', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: '三角座星系', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '目标目录', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '搜索星空目标' })).toHaveValue(
+    'M31',
+  );
+  await page.getByRole('button', { name: /仙女座星系/ }).click();
   await page.getByRole('button', { name: /武汉参考点/ }).click();
   await page.getByLabel('纬度（北为正）').fill('-90');
   await page.getByLabel('经度（东为正）').fill('0');
@@ -230,7 +244,16 @@ test('real sky catalog separates asterisms, stars and galaxies, and keeps the so
   await page.getByRole('button', { name: '在星图定位' }).click();
   await expect(page.getByRole('button', { name: '切换地平线' })).toBeVisible();
   await expect(page.locator('.sky-galaxy.selected')).toHaveCount(1);
-  await page.getByRole('button', { name: '暂停时间' }).click();
+  await expect(page.locator('.sky-map')).not.toHaveAttribute(
+    'viewBox',
+    '0 0 600 600',
+  );
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
+  await expect(page.locator('.sky-map')).toHaveAttribute(
+    'viewBox',
+    '0 0 600 600',
+  );
+  await page.getByRole('button', { name: '星图时间进一小时' }).click();
   await page.getByRole('button', { name: '太阳系探索', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '地球', exact: true }),
@@ -279,4 +302,33 @@ test('device observation position is only requested by the location button', asy
   await expect(
     page.getByRole('button', { name: /设备定位.*33.86/ }),
   ).toBeVisible();
+});
+
+test('sky workspace fits desktop and has explicit directory, focus, and time navigation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  const map = page.locator('.sky-map');
+  await expect(map).toBeVisible();
+  const bounds = await map.boundingBox();
+  expect(bounds!.height).toBeGreaterThan(260);
+  const panel = await page.locator('.sky-map-panel').boundingBox();
+  expect(panel!.y + panel!.height).toBeLessThan(780);
+  await page.getByRole('button', { name: '聚焦目标', exact: true }).click();
+  await expect(map).not.toHaveAttribute('viewBox', '0 0 600 600');
+  await page.getByRole('button', { name: '星图总览', exact: true }).click();
+  await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
+  await page.getByRole('button', { name: '显示设置', exact: true }).click();
+  await page.getByRole('button', { name: '星座连线', exact: true }).click();
+  await expect(page.locator('.sky-constellation')).toHaveCount(0);
+  await page.getByRole('button', { name: '星图时间进一小时' }).click();
+  await expect(page.getByTestId('sky-time-mode')).toHaveText('模拟暂停');
+  await page.getByRole('button', { name: '星图回到当前时间' }).click();
+  await expect(page.getByTestId('sky-time-mode')).toHaveText('实时');
+  await page
+    .getByText('完整时间控制 · 日期、倍率与播放', { exact: true })
+    .click();
+  await expect(page.getByRole('combobox')).toBeVisible();
 });

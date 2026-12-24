@@ -16,6 +16,8 @@ export type SkyGalaxy = Coordinates & {
   english: string;
   ngc: string;
   constellation: string;
+  angularSize: string;
+  morphology: string;
   mag: number;
   distanceMly: number;
   description: string;
@@ -203,52 +205,59 @@ const galaxyInfo: Record<number, [string, string, number, string, string]> = {
     '仙女座星系',
     'Andromeda Galaxy',
     2.5,
-    'Andromeda',
+    '仙女座 / Andromeda',
     '银河系附近的大型螺旋星系，与银河系同属本星系群。',
   ],
   33: [
     '三角座星系',
     'Triangulum Galaxy',
     3,
-    'Triangulum',
+    '三角座 / Triangulum',
     '本星系群中的螺旋星系。',
   ],
   51: [
     '涡状星系',
     'Whirlpool Galaxy',
     31,
-    'Canes Venatici',
+    '猎犬座 / Canes Venatici',
     '与邻近星系相互作用的螺旋星系。',
   ],
   81: [
     '波德星系',
     'Bode’s Galaxy',
     11.6,
-    'Ursa Major',
+    '大熊座 / Ursa Major',
     '位于大熊座方向的螺旋星系，与 M82 相邻。',
   ],
   82: [
     '雪茄星系',
     'Cigar Galaxy',
     12,
-    'Ursa Major',
+    '大熊座 / Ursa Major',
     '与 M81 相互作用的星暴星系。',
   ],
   101: [
     '风车星系',
     'Pinwheel Galaxy',
     25,
-    'Ursa Major',
+    '大熊座 / Ursa Major',
     '一个近乎正面朝向地球的螺旋星系。',
   ],
-  104: ['草帽星系', 'Sombrero Galaxy', 28, 'Virgo', '具有显著尘埃带的星系。'],
+  104: [
+    '草帽星系',
+    'Sombrero Galaxy',
+    28,
+    '室女座 / Virgo',
+    '具有显著尘埃带的星系。',
+  ],
 };
 export const SKY_GALAXIES: SkyGalaxy[] = galaxies.map((row) => {
-  const [m, ra, dec, mag, ngc] = row as [
+  const [m, ra, dec, mag, ngc, , angularSize] = row as [
     number,
     number,
     number,
     number,
+    string,
     string,
     string,
   ];
@@ -260,6 +269,8 @@ export const SKY_GALAXIES: SkyGalaxy[] = galaxies.map((row) => {
     english,
     distanceMly,
     constellation,
+    angularSize: angularSize.replace('X', ' × ') + ' 角分',
+    morphology: m === 82 ? '星暴星系' : m === 104 ? '尘埃带星系' : '螺旋星系',
     description,
     ngc,
     ra,

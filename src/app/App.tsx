@@ -290,7 +290,7 @@ export default function App() {
                   或 HR 编号可搜索。
                 </p>
                 <p>
-                  点击“在星图定位”高亮目标；如果目标部分或全部处于地平线下，将切换全天视图。
+                  选择目录目标自动切换详情；点击“聚焦目标”局部放大，星图总览返回完整方位；地平线下目标自动切换全天模式。
                 </p>
                 <p>
                   地图为仰视地平投影，北上、东左；中央是天顶。全天视图的虚线圈代表地平线。
@@ -326,15 +326,24 @@ export default function App() {
                   UTC，主时间按设备时区显示。后台暂停绘制与模拟推进，返回后实时模式重新读取系统时钟。
                 </p>
                 <p className="muted">
-                  第一轮原型 · 位置使用 Astronomy Engine；表面贴图来自 Solar
-                  System Scope，并非实时影像。独立星历精度对照尚待完成。
+                  位置使用 Astronomy Engine；表面贴图来自 Solar System
+                  Scope，并非实时影像。已完成 50 组 JPL Horizons
+                  独立几何星历对照、80 组 ERFA
+                  星空方向对照；详见项目验证报告，不代表实测望远镜指向精度。
                 </p>
               </>
             )}
           </section>
         )}
       </main>
-      <TimeController />
+      {view === 'sky' ? (
+        <details className="sky-time-expander panel">
+          <summary>完整时间控制 · 日期、倍率与播放</summary>
+          <TimeController />
+        </details>
+      ) : (
+        <TimeController />
+      )}
       <div className="app-footer">
         <span>ASTROAM / SOLAR EXPLORER</span>
         <a

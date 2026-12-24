@@ -30,7 +30,7 @@ galaxies=[]
 for row in read(sys.argv[2]):
     m=int(row['name'].split()[-1])
     if m in targets:
-        galaxies.append([m,round(float(row['ra']),5),round(float(row['dec']),5),float(row['vmag']),row['alt_name'],row['constell']])
+        galaxies.append([m,round(float(row['ra']),5),round(float(row['dec']),5),float(row['vmag']),row['alt_name'],row['constell'],row['dimension']])
 assert {g[0] for g in galaxies} == targets
 base=Path(__file__).resolve().parents[1]/'src/data'
 for name,rows in [('sky-stars',sorted(stars)),('sky-galaxies',sorted(galaxies))]:

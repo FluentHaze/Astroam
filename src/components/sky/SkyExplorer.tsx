@@ -29,6 +29,7 @@ import {
   interpolate,
   type Location,
 } from '../../domain/sky/projection';
+import { MIN_UTC_MS, MAX_UTC_MS } from '../../domain/astronomy/engine';
 import { useExplorer } from '../../state/store';
 import { useReducedMotion } from '../useReducedMotion';
 
@@ -52,11 +53,13 @@ const starLabel = (hr: number) => STAR_BY_HR.get(hr)?.name ?? `HR ${hr}`;
 
 export default function SkyExplorer() {
   const utcMs = useExplorer((state) => Math.floor(state.utcMs / 60000) * 60000);
+  const timeMode = useExplorer((state) => state.mode);
   const [location, setLocation] = useState<Location>(DEFAULT_LOCATION);
   const [locationLabel, setLocationLabel] = useState('武汉参考点');
   const [editing, setEditing] = useState(false);
   const [locating, setLocating] = useState(false);
   const mapRef = useRef<HTMLElement>(null);
+  const sideRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [latitude, setLatitude] = useState(String(DEFAULT_LOCATION.latitude));
   const [longitude, setLongitude] = useState(
@@ -66,6 +69,9 @@ export default function SkyExplorer() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<SkyTarget>(SKY_GROUPS[0]);
+  const [side, setSide] = useState<'catalog' | 'detail'>('catalog');
+  const [focused, setFocused] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [whole, setWhole] = useState(false);
   const [lines, setLines] = useState(true);
   const [labels, setLabels] = useState(true);
@@ -146,6 +152,37 @@ export default function SkyExplorer() {
       })),
     [horizontal, whole],
   );
+  function selectTarget(target: SkyTarget) {
+    setSelected(target);
+    setSide('detail');
+    setFocused(false);
+  }
+  const viewBox = useMemo(() => {
+    if (!focused) return '0 0 600 600';
+    const points =
+      selected.kind === 'group'
+        ? selected.members
+            .map((hr) => starPositions.get(hr)!)
+            .filter((p) => whole || p.altitude >= 0)
+        : selectedPosition && (whole || selectedPosition.altitude >= 0)
+          ? [selectedPosition]
+          : [];
+    if (!points.length) return '0 0 600 600';
+    const projected = points.map((p) => project(p, whole));
+    const xs = projected.map((p) => p.x),
+      ys = projected.map((p) => p.y);
+    const minX = Math.min(...xs),
+      maxX = Math.max(...xs),
+      minY = Math.min(...ys),
+      maxY = Math.max(...ys);
+    const span = Math.min(
+      600,
+      Math.max(180, maxX - minX + 95, maxY - minY + 95),
+    );
+    const x = Math.max(0, Math.min(600 - span, (minX + maxX - span) / 2));
+    const y = Math.max(0, Math.min(600 - span, (minY + maxY - span) / 2));
+    return `${x} ${y} ${span} ${span}`;
+  }, [focused, selected, selectedPosition, starPositions, whole]);
   function locate() {
     if (
       selected.kind === 'group'
@@ -155,6 +192,7 @@ export default function SkyExplorer() {
       setWhole(true);
     setLines(true);
     setLabels(true);
+    setFocused(true);
     mapRef.current?.focus({ preventScroll: true });
     mapRef.current?.scrollIntoView({
       block: 'nearest',
@@ -289,73 +327,6 @@ export default function SkyExplorer() {
         </div>
       </section>
       <div className="sky-grid">
-        <nav
-          aria-label="星空目录"
-          className="sky-catalog panel"
-        >
-          <div className="section-heading">
-            <span>01 / 星空目录</span>
-            <span>{results.length}</span>
-          </div>
-          <div className="sky-search">
-            <Search size={16} />
-            <input
-              aria-label="搜索星空目标"
-              placeholder="北斗七星 / M31 / Vega"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <div
-            className="sky-filters"
-            aria-label="目标分类"
-          >
-            {(['all', 'group', 'star', 'galaxy'] as Filter[]).map((k) => (
-              <button
-                key={k}
-                aria-pressed={filter === k}
-                onClick={() => setFilter(k)}
-              >
-                {k === 'all' ? '全部' : k === 'group' ? '星群' : kinds[k]}
-              </button>
-            ))}
-          </div>
-          <div className="sky-results">
-            {results.map((t) => (
-              <button
-                key={t.id}
-                className="sky-result"
-                aria-pressed={selected.id === t.id}
-                onClick={() => setSelected(t)}
-              >
-                {t.kind === 'galaxy' ? (
-                  <Globe2 size={16} />
-                ) : t.kind === 'group' ? (
-                  <Sparkles size={16} />
-                ) : (
-                  <Star size={16} />
-                )}
-                <span>
-                  <strong>{t.name}</strong>
-                  <small>
-                    {t.kind === 'galaxy'
-                      ? `${t.id} · ${t.english}`
-                      : t.english || t.id}
-                  </small>
-                </span>
-              </button>
-            ))}
-            {!results.length && (
-              <p className="muted">
-                未找到目标，请尝试中文、英文、M 编号或 HR 编号。
-              </p>
-            )}
-          </div>
-          <div className="picker-footer">
-            <span className="status-dot" />
-            <span>{`星表本地计算 · ${SKY_STARS.length} 颗恒星`}</span>
-          </div>
-        </nav>
         <section
           className="sky-map-panel panel"
           ref={mapRef}
@@ -363,17 +334,55 @@ export default function SkyExplorer() {
           aria-label="真实星空星图"
         >
           <div className="sky-map-toolbar">
-            <div>
-              <span className="eyebrow">LOCAL HORIZON</span>
-              <strong>{whole ? '全天星图' : '地平线上方'}</strong>
+            <div className="sky-selected-summary">
+              <span className="eyebrow">
+                {`${kinds[selected.kind]} · ${focused ? '局部导览' : whole ? '全天星图' : '地平星图'}`}
+              </span>
+              <strong>{selected.name}</strong>
+              <span className="sky-selected-status">
+                {selected.kind === 'group'
+                  ? `${above}/${selected.members.length} 颗位于地平线上方`
+                  : `${direction(selectedPosition!.azimuth)}方 · 高度 ${selectedPosition!.altitude.toFixed(1)}°`}
+              </span>
             </div>
             <div className="sky-map-controls">
               <button
+                className="sky-open-directory"
+                onClick={() => {
+                  setSide('catalog');
+                  sideRef.current?.scrollIntoView({
+                    block: 'start',
+                    behavior: reduced ? 'auto' : 'smooth',
+                  });
+                  sideRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                选目标
+              </button>
+              <button
                 aria-pressed={whole}
-                onClick={() => setWhole((v) => !v)}
+                onClick={() => {
+                  setWhole((v) => !v);
+                  setFocused(false);
+                }}
               >
                 {whole ? '切换地平线' : '查看全天'}
               </button>
+              {focused ? (
+                <button onClick={() => setFocused(false)}>星图总览</button>
+              ) : (
+                <button onClick={locate}>聚焦目标</button>
+              )}
+              <button
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen((v) => !v)}
+              >
+                显示设置
+              </button>
+            </div>
+          </div>
+          {settingsOpen && (
+            <div className="sky-display-settings">
               <button
                 aria-pressed={lines}
                 onClick={() => setLines((v) => !v)}
@@ -387,10 +396,10 @@ export default function SkyExplorer() {
                 名称
               </button>
             </div>
-          </div>
+          )}
           <svg
-            className="sky-map"
-            viewBox="0 0 600 600"
+            className={focused ? 'sky-map is-focused' : 'sky-map'}
+            viewBox={viewBox}
             role="img"
             aria-label="北上东左的仰视地平星图，可通过星空目录选择目标"
           >
@@ -483,6 +492,7 @@ export default function SkyExplorer() {
             {lines &&
               lineSegments.map(
                 ({ group, paths }) =>
+                  (!focused || selected.id === group.id) &&
                   (filter === 'all' ||
                     filter === 'group' ||
                     selected.id === group.id) && (
@@ -524,13 +534,31 @@ export default function SkyExplorer() {
                       ? 0.25
                       : Math.min(1, 0.35 + (5.5 - star.mag) * 0.13)
                   }
-                  onClick={() => setSelected(star)}
+                  onClick={() => selectTarget(star)}
                 >
                   <title>{`${star.name} · V ${star.mag.toFixed(2)}`}</title>
                 </circle>
               );
             })}
+            {focused &&
+              selected.kind === 'group' &&
+              selected.members.map((hr, i) => {
+                const pos = starPositions.get(hr)!;
+                if (!whole && pos.altitude < 0) return null;
+                const p = project(pos, whole);
+                return (
+                  <text
+                    key={hr}
+                    className="sky-member-label"
+                    x={p.x + 4}
+                    y={p.y + (i % 2 ? -6 : 10)}
+                  >
+                    {starLabel(hr)}
+                  </text>
+                );
+              })}
             {SKY_GALAXIES.map((galaxy) => {
+              if (focused && selected.id !== galaxy.id) return null;
               const position = galaxyPositions.get(galaxy.id)!;
               if (
                 (!whole && position.altitude < 0) ||
@@ -545,13 +573,22 @@ export default function SkyExplorer() {
                   key={galaxy.id}
                   transform={`translate(${p.x} ${p.y})`}
                   className={active ? 'sky-galaxy selected' : 'sky-galaxy'}
-                  opacity={position.altitude < 0 ? 0.45 : 1}
-                  onClick={() => setSelected(galaxy)}
+                  opacity={position.altitude < 0 && !active ? 0.45 : 1}
+                  onClick={() => selectTarget(galaxy)}
                 >
                   <circle
                     r="11"
                     fill="transparent"
                   />
+                  {active && (
+                    <circle
+                      r="10"
+                      fill="none"
+                      stroke="#d8b7ff"
+                      strokeWidth="0.7"
+                      strokeDasharray="2 2"
+                    />
+                  )}
                   <ellipse
                     rx="6"
                     ry="3.5"
@@ -561,7 +598,10 @@ export default function SkyExplorer() {
                     r="1.4"
                     fill="#e5aafe"
                   />
-                  {(labels || active) && (
+                  {((labels &&
+                    !focused &&
+                    (filter === 'galaxy' || selected.kind === 'galaxy')) ||
+                    active) && (
                     <text
                       x="9"
                       y="-4"
@@ -575,6 +615,7 @@ export default function SkyExplorer() {
             })}
             {labels &&
               SKY_GROUPS.map((group) => {
+                if (focused && selected.id !== group.id) return null;
                 if (
                   !['all', 'group'].includes(filter) &&
                   selected.id !== group.id
@@ -592,7 +633,7 @@ export default function SkyExplorer() {
                       }
                       x={p.x}
                       y={p.y - 10}
-                      onClick={() => setSelected(group)}
+                      onClick={() => selectTarget(group)}
                     >
                       {group.name}
                     </text>
@@ -619,6 +660,55 @@ export default function SkyExplorer() {
                 );
               })()}
           </svg>
+          <div className="sky-quick-time">
+            <span
+              className="sky-quick-mode"
+              data-testid="sky-time-mode"
+            >
+              {timeMode === 'live'
+                ? '实时'
+                : timeMode === 'playing'
+                  ? '模拟播放'
+                  : '模拟暂停'}
+            </span>
+            <span>{`UTC ${new Date(utcMs).toISOString().slice(0, 16).replace('T', ' ')}`}</span>
+            <button
+              aria-label="星图时间退一小时"
+              onClick={() =>
+                useExplorer
+                  .getState()
+                  .setTime(
+                    Math.max(
+                      MIN_UTC_MS,
+                      useExplorer.getState().utcMs - 3600000,
+                    ),
+                  )
+              }
+            >
+              −1h
+            </button>
+            <button
+              aria-label="星图时间进一小时"
+              onClick={() =>
+                useExplorer
+                  .getState()
+                  .setTime(
+                    Math.min(
+                      MAX_UTC_MS,
+                      useExplorer.getState().utcMs + 3600000,
+                    ),
+                  )
+              }
+            >
+              +1h
+            </button>
+            <button
+              aria-label="星图回到当前时间"
+              onClick={() => useExplorer.getState().now()}
+            >
+              现在
+            </button>
+          </div>
           <div className="sky-map-legend">
             <span>
               <i className="legend-star" />
@@ -635,139 +725,269 @@ export default function SkyExplorer() {
           </div>
           <div className="sky-map-note">
             <Compass size={14} />
-            <span>{`仰视：东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}</span>
+            <span>
+              {focused
+                ? '局部放大 · 突出当前目标，星系符号不代表实际尺寸'
+                : `仰视：东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}
+            </span>
           </div>
         </section>
-        <aside
-          className="sky-details panel"
-          aria-label="星空目标详情"
+        <div
+          className="sky-side panel"
+          ref={sideRef}
+          tabIndex={-1}
         >
-          <div className="section-heading">
-            <span>02 / 天体档案</span>
-            <span>{kinds[selected.kind]}</span>
-          </div>
-          <div className="sky-detail-content">
-            <span className="eyebrow">
-              {selected.kind === 'galaxy'
-                ? selected.id
-                : selected.kind === 'star'
-                  ? selected.id
-                  : 'ASTERISM / CONSTELLATION'}
-            </span>
-            <h2>{selected.name}</h2>
-            <p className="sky-english">{selected.english}</p>
+          <div
+            className="sky-side-tabs"
+            aria-label="星空工作区"
+          >
             <button
-              className="sky-locate"
-              onClick={locate}
+              aria-pressed={side === 'catalog'}
+              onClick={() => setSide('catalog')}
             >
-              <Crosshair size={16} />
-              <span>在星图定位</span>
+              目标目录
             </button>
-            <p className="sky-info">
-              {selected.kind === 'star'
-                ? '位置与视星等取自 Bright Star Catalogue，星等可能随时间变化。'
-                : selected.description}
-            </p>
-            {selected.kind === 'group' ? (
-              <>
-                <div className="sky-observation">
-                  <strong>{`${above}/${selected.members.length}`}</strong>
-                  <span>颗成员位于几何地平线上方</span>
+            <button
+              aria-pressed={side === 'detail'}
+              onClick={() => setSide('detail')}
+            >
+              目标详情
+            </button>
+          </div>
+          <nav
+            aria-label="星空目录"
+            className="sky-catalog"
+            hidden={side !== 'catalog'}
+          >
+            <div className="sky-search">
+              <Search size={16} />
+              <input
+                aria-label="搜索星空目标"
+                placeholder="北斗七星 / M31 / Vega"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <div
+              className="sky-filters"
+              aria-label="目标分类"
+            >
+              {(['all', 'group', 'star', 'galaxy'] as Filter[]).map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={filter === k}
+                  onClick={() => setFilter(k)}
+                >
+                  {k === 'all' ? '全部' : k === 'group' ? '星群' : kinds[k]}
+                </button>
+              ))}
+            </div>
+            <div className="sky-results">
+              {results.map((t) => (
+                <button
+                  key={t.id}
+                  className="sky-result"
+                  aria-pressed={selected.id === t.id}
+                  onClick={() => selectTarget(t)}
+                >
+                  {t.kind === 'galaxy' ? (
+                    <Globe2 size={16} />
+                  ) : t.kind === 'group' ? (
+                    <Sparkles size={16} />
+                  ) : (
+                    <Star size={16} />
+                  )}
+                  <span>
+                    <strong>{t.name}</strong>
+                    <small>
+                      {t.kind === 'galaxy'
+                        ? `${t.id} · ${t.english}`
+                        : t.english || t.id}
+                    </small>
+                  </span>
+                </button>
+              ))}
+              {!results.length && (
+                <p className="muted">
+                  未找到目标，请尝试中文、英文、M 编号或 HR 编号。
+                </p>
+              )}
+            </div>
+            <div className="picker-footer">
+              <span className="status-dot" />
+              <span>{`星表本地计算 · ${SKY_STARS.length} 颗恒星`}</span>
+            </div>
+          </nav>
+          <aside
+            className="sky-details"
+            hidden={side !== 'detail'}
+            aria-label="星空目标详情"
+          >
+            <div className="sky-detail-content">
+              <span className="eyebrow">
+                {selected.kind === 'galaxy'
+                  ? selected.id
+                  : selected.kind === 'star'
+                    ? selected.id
+                    : 'ASTERISM / CONSTELLATION'}
+              </span>
+              <h2>{selected.name}</h2>
+              <p className="sky-english">{selected.english}</p>
+              {selected.kind === 'galaxy' && (
+                <div className="sky-galaxy-facts">
+                  <div>
+                    <span>距地球约</span>
+                    <strong>{`${selected.distanceMly.toLocaleString('zh-CN')} 百万光年`}</strong>
+                  </div>
+                  <div>
+                    <span>视星等</span>
+                    <strong>{selected.mag.toFixed(2)}</strong>
+                  </div>
+                  <div>
+                    <span>角直径（目录）</span>
+                    <strong>{selected.angularSize}</strong>
+                  </div>
+                  <div>
+                    <span>类型</span>
+                    <strong>{selected.morphology}</strong>
+                  </div>
                 </div>
-                <div className="sky-members">
-                  {selected.members.map((hr) => (
+              )}
+              <button
+                className="sky-locate"
+                onClick={locate}
+              >
+                <Crosshair size={16} />
+                <span>在星图定位</span>
+              </button>
+              <p className="sky-info">
+                {selected.kind === 'star'
+                  ? '位置与视星等取自 Bright Star Catalogue，星等可能随时间变化。'
+                  : selected.description}
+              </p>
+              {selected.kind === 'group' ? (
+                <>
+                  <div className="sky-observation">
+                    <strong>{`${above}/${selected.members.length}`}</strong>
+                    <span>颗成员位于几何地平线上方</span>
+                  </div>
+                  <div className="sky-members">
+                    {selected.members.map((hr) => (
+                      <button
+                        key={hr}
+                        onClick={() => selectTarget(STAR_BY_HR.get(hr)!)}
+                      >
+                        <Star size={13} />
+                        {starLabel(hr)}
+                        <span>{`${starPositions.get(hr)!.altitude.toFixed(1)}°`}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    className="sky-observation"
+                    data-testid="horizon-status"
+                  >
+                    <strong>
+                      {selectedPosition!.altitude >= 0
+                        ? '地平线上方'
+                        : '地平线下方'}
+                    </strong>
+                    <span>
+                      {`${direction(selectedPosition!.azimuth)}方 · 高度 ${selectedPosition!.altitude.toFixed(1)}°`}
+                    </span>
+                  </div>
+                  <dl className="body-stats sky-stats">
+                    <div>
+                      <dt>方位角（北起顺时针）</dt>
+                      <dd>{`${selectedPosition!.azimuth.toFixed(1)}°`}</dd>
+                    </div>
+                    <div>
+                      <dt>赤经（J2000）</dt>
+                      <dd>{`${(selected.ra / 15).toFixed(3)} h`}</dd>
+                    </div>
+                    <div>
+                      <dt>赤纬（J2000）</dt>
+                      <dd>{`${selected.dec.toFixed(3)}°`}</dd>
+                    </div>
+                    {selected.kind === 'star' && (
+                      <div>
+                        <dt>视星等</dt>
+                        <dd>{selected.mag.toFixed(2)}</dd>
+                      </div>
+                    )}
+                    {selected.kind === 'galaxy' && (
+                      <>
+                        <div>
+                          <dt>星座方向</dt>
+                          <dd>{selected.constellation}</dd>
+                        </div>
+                        <div>
+                          <dt>NGC 编号</dt>
+                          <dd>{selected.ngc}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+                </>
+              )}
+              {selected.kind === 'galaxy' && (
+                <div className="sky-related">
+                  <span>继续探索</span>
+                  {SKY_GALAXIES.filter(
+                    (g) =>
+                      g.id !== selected.id &&
+                      (g.constellation === selected.constellation ||
+                        (['M31', 'M33'].includes(g.id) &&
+                          ['M31', 'M33'].includes(selected.id))),
+                  ).map((g) => (
                     <button
-                      key={hr}
-                      onClick={() => setSelected(STAR_BY_HR.get(hr)!)}
+                      key={g.id}
+                      onClick={() => selectTarget(g)}
                     >
-                      <Star size={13} />
-                      {starLabel(hr)}
-                      <span>{`${starPositions.get(hr)!.altitude.toFixed(1)}°`}</span>
+                      {`${g.id} ${g.name}`}
                     </button>
                   ))}
+                  <a
+                    href={selected.source}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    查看 NASA Hubble 实拍与资料 ↗
+                  </a>
                 </div>
-              </>
-            ) : (
-              <>
-                <div
-                  className="sky-observation"
-                  data-testid="horizon-status"
-                >
-                  <strong>
-                    {selectedPosition!.altitude >= 0
-                      ? '地平线上方'
-                      : '地平线下方'}
-                  </strong>
-                  <span>
-                    {`${direction(selectedPosition!.azimuth)}方 · 高度 ${selectedPosition!.altitude.toFixed(1)}°`}
-                  </span>
-                </div>
-                <dl className="body-stats sky-stats">
-                  <div>
-                    <dt>方位角（北起顺时针）</dt>
-                    <dd>{`${selectedPosition!.azimuth.toFixed(1)}°`}</dd>
-                  </div>
-                  <div>
-                    <dt>赤经（J2000）</dt>
-                    <dd>{`${(selected.ra / 15).toFixed(3)} h`}</dd>
-                  </div>
-                  <div>
-                    <dt>赤纬（J2000）</dt>
-                    <dd>{`${selected.dec.toFixed(3)}°`}</dd>
-                  </div>
-                  <div>
-                    <dt>视星等</dt>
-                    <dd>{selected.mag.toFixed(2)}</dd>
-                  </div>
-                  {selected.kind === 'galaxy' && (
-                    <>
-                      <div>
-                        <dt>距地球约</dt>
-                        <dd>
-                          {`${selected.distanceMly.toLocaleString('zh-CN')} 百万光年`}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>星座方向</dt>
-                        <dd>{selected.constellation}</dd>
-                      </div>
-                      <div>
-                        <dt>NGC 编号</dt>
-                        <dd>{selected.ngc}</dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              </>
-            )}
-            <p className="sky-time">
-              计算时刻（UTC，分钟级）：
-              <br />
-              {new Date(utcMs).toISOString().slice(0, 16).replace('T', ' ')}
-            </p>
-            <p className="sky-disclaimer">
-              星群是天球上的恒星组合，连线仅帮助识别；星系标记不代表真实尺寸、距离比例或可见性。未计大气折射、地形、天气、光污染和自行。
-            </p>
-            <a
-              className="data-source"
-              href={selected.kind === 'galaxy' ? MESSIER_SOURCE : SKY_SOURCE}
-              target="_blank"
-              rel="noreferrer"
-            >
-              坐标 / 星等 · NASA HEASARC ↗
-            </a>
-            {selected.kind === 'galaxy' && (
+              )}
+              <p className="sky-time">
+                计算时刻（UTC，分钟级）：
+                <br />
+                {new Date(utcMs).toISOString().slice(0, 16).replace('T', ' ')}
+              </p>
+              <p className="sky-disclaimer">
+                星群是天球上的恒星组合，连线仅帮助识别；星系标记不代表真实尺寸、距离比例或可见性。未计大气折射、地形、天气、光污染和自行。
+              </p>
               <a
                 className="data-source"
-                href={selected.source}
+                href={selected.kind === 'galaxy' ? MESSIER_SOURCE : SKY_SOURCE}
                 target="_blank"
                 rel="noreferrer"
               >
-                距离估计 · NASA Hubble ↗
+                坐标 / 星等 · NASA HEASARC ↗
               </a>
-            )}
-          </div>
-        </aside>
+              {selected.kind === 'galaxy' && (
+                <a
+                  className="data-source"
+                  href={selected.source}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  距离估计 · NASA Hubble ↗
+                </a>
+              )}
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );
