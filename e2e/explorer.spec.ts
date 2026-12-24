@@ -196,3 +196,87 @@ test('directory spotlight remains local and follows reduced-motion preferences',
     ),
   ).toBe('none');
 });
+
+test('real sky catalog separates asterisms, stars and galaxies, and keeps the solar controls', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '北斗七星', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.sky-members button')).toHaveCount(7);
+  await page
+    .locator('.sky-members')
+    .getByRole('button', { name: /天枢/ })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: '天枢', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '星系', exact: true }).click();
+  await page.getByRole('textbox', { name: '搜索星空目标' }).fill('M31');
+  await page.getByRole('button', { name: /仙女座星系/ }).click();
+  await expect(
+    page.getByRole('heading', { name: '仙女座星系', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('2.5 百万光年', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /武汉参考点/ }).click();
+  await page.getByLabel('纬度（北为正）').fill('-90');
+  await page.getByLabel('经度（东为正）').fill('0');
+  await page.getByRole('button', { name: '应用坐标' }).click();
+  await expect(page.getByTestId('horizon-status')).toContainText('地平线下方');
+  await page.getByRole('button', { name: '在星图定位' }).click();
+  await expect(page.getByRole('button', { name: '切换地平线' })).toBeVisible();
+  await expect(page.locator('.sky-galaxy.selected')).toHaveCount(1);
+  await page.getByRole('button', { name: '暂停时间' }).click();
+  await page.getByRole('button', { name: '太阳系探索', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '地球', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('模拟暂停', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('real sky is usable on mobile with reduced motion and location controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await expect(page.getByRole('img', { name: /仰视地平星图/ })).toBeVisible();
+  await page.getByRole('button', { name: '星群', exact: true }).click();
+  await page.getByRole('textbox', { name: '搜索星空目标' }).fill('猎户');
+  await page.getByRole('button', { name: /猎户座/ }).click();
+  await expect(
+    page.getByRole('heading', { name: '猎户座', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '操作指南', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: '关闭操作指南' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: '操作指南', exact: true }),
+  ).toBeFocused();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+});
+
+test('device observation position is only requested by the location button', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -33.86, longitude: 151.21 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await expect(page.getByRole('button', { name: /武汉参考点/ })).toBeVisible();
+  await page.getByRole('button', { name: '使用设备定位' }).click();
+  await expect(
+    page.getByRole('button', { name: /设备定位.*33.86/ }),
+  ).toBeVisible();
+});
