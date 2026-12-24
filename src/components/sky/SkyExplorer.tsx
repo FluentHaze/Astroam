@@ -348,6 +348,8 @@ export default function SkyExplorer() {
       { timeout: 10000, maximumAge: 300000 },
     );
   }
+  const compactTime = `UTC ${new Date(utcMs).toISOString().slice(11, 16)}`;
+  const fullTime = `UTC ${new Date(utcMs).toISOString().slice(0, 16).replace('T', ' ')}`;
   return (
     <div
       className={`sky-workbench sky-edge ${drawerOpen ? 'has-drawer' : ''} ${panorama ? 'is-panorama' : ''}`}
@@ -872,7 +874,13 @@ export default function SkyExplorer() {
                   ? '模拟播放'
                   : '模拟暂停'}
             </span>
-            <span>{`UTC ${new Date(utcMs).toISOString().slice(0, 16).replace('T', ' ')}`}</span>
+            <span className="sky-time-full">{fullTime}</span>
+            <span
+              className="sky-time-compact"
+              aria-label={fullTime}
+            >
+              {compactTime}
+            </span>
             <button
               aria-label="星图时间退一小时"
               onClick={() =>

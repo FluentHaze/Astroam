@@ -4280,3 +4280,17 @@ button,
     width: calc(100% - 20px);
   }
 }
+.sky-time-compact {
+  display: none;
+}
+@media (max-width: 380px) {
+  .sky-fullscreen-app .sky-quick-time .sky-time-full {
+    display: none;
+  }
+  .sky-fullscreen-app .sky-quick-time .sky-time-compact {
+    display: inline;
+  }
+  .sky-fullscreen-app .sky-edge:not(.is-panorama) .sky-display-settings {
+    top: 181px;
+  }
+}
