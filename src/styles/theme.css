@@ -2628,3 +2628,100 @@ button,
     font-size: 9px;
   }
 }
+
+/* Sky camera: only the actual SVG receives wheel/touch gestures.
+   Controls and the surrounding page remain normally scrollable. */
+.sky-map {
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.sky-map.is-zoomed,
+.sky-map.is-focused {
+  cursor: grab;
+}
+.sky-map.is-dragging,
+.sky-map.is-dragging * {
+  cursor: grabbing !important;
+}
+.sky-map:focus-visible {
+  outline: 2px dashed var(--focus);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.sky-map.is-zoomed .sky-group-label {
+  font-size: calc(11px * var(--sky-marker-scale, 1));
+  stroke-width: calc(3px * var(--sky-marker-scale, 1));
+}
+.sky-map.is-zoomed .sky-group-label.selected {
+  font-size: calc(13px * var(--sky-marker-scale, 1));
+}
+.sky-constellation path,
+.sky-map .sky-cardinals {
+  vector-effect: non-scaling-stroke;
+}
+.sky-zoom-controls {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--border-hover);
+  border-radius: 12px;
+  padding: 4px;
+  flex: 0 0 auto;
+}
+.sky-zoom-controls button {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  min-width: 38px;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+}
+.sky-zoom-controls button:enabled:hover {
+  background: var(--selected);
+}
+.sky-zoom-controls button:disabled {
+  opacity: 0.35;
+}
+.sky-zoom-controls output {
+  font-variant-numeric: tabular-nums;
+  min-width: 45px;
+  text-align: center;
+  font-size: 12px;
+  color: #e5ddff;
+  font-weight: 600;
+}
+@media (min-width: 900px) {
+  .sky-zoom-controls {
+    position: absolute;
+    z-index: 4;
+    right: 15px;
+    bottom: 94px;
+  }
+}
+@media (max-width: 899px) {
+  .sky-zoom-controls {
+    align-self: center;
+  }
+}
+@media (max-width: 767px) {
+  .sky-zoom-controls {
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .sky-zoom-controls button {
+    min-height: 44px;
+    min-width: 48px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .sky-map-note {
+    font-size: 9px;
+  }
+}

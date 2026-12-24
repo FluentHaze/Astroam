@@ -1,10 +1,19 @@
-import { useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   Compass,
   Crosshair,
   Globe2,
   LocateFixed,
   MapPin,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
   Search,
   Sparkles,
   Star,
@@ -32,6 +41,12 @@ import {
 import { MIN_UTC_MS, MAX_UTC_MS } from '../../domain/astronomy/engine';
 import { useExplorer } from '../../state/store';
 import { useReducedMotion } from '../useReducedMotion';
+import {
+  OVERVIEW,
+  viewBoxFor,
+  type SkyViewport,
+} from '../../domain/sky/viewport';
+import { useSkyViewport } from './useSkyViewport';
 
 const kinds = { group: '星座 / 星群', star: '恒星', galaxy: '星系' };
 type Filter = 'all' | SkyTarget['kind'];
@@ -152,13 +167,8 @@ export default function SkyExplorer() {
       })),
     [horizontal, whole],
   );
-  function selectTarget(target: SkyTarget) {
-    setSelected(target);
-    setSide('detail');
-    setFocused(false);
-  }
-  const viewBox = useMemo(() => {
-    if (!focused) return '0 0 600 600';
+  const baseViewport = useMemo<SkyViewport>(() => {
+    if (!focused) return OVERVIEW;
     const points =
       selected.kind === 'group'
         ? selected.members
@@ -167,7 +177,7 @@ export default function SkyExplorer() {
         : selectedPosition && (whole || selectedPosition.altitude >= 0)
           ? [selectedPosition]
           : [];
-    if (!points.length) return '0 0 600 600';
+    if (!points.length) return OVERVIEW;
     const projected = points.map((p) => project(p, whole));
     const xs = projected.map((p) => p.x),
       ys = projected.map((p) => p.y);
@@ -181,9 +191,28 @@ export default function SkyExplorer() {
     );
     const x = Math.max(0, Math.min(600 - span, (minX + maxX - span) / 2));
     const y = Math.max(0, Math.min(600 - span, (minY + maxY - span) / 2));
-    return `${x} ${y} ${span} ${span}`;
+    return { x, y, size: span };
   }, [focused, selected, selectedPosition, starPositions, whole]);
+  const endTargetFocus = useCallback(() => setFocused(false), []);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const camera = useSkyViewport(baseViewport, endTargetFocus, svgRef);
+  const viewBox = viewBoxFor(camera.viewport);
+  const markerScale = camera.manual
+    ? Math.max(0.36, camera.viewport.size / 600)
+    : 1;
+  function resetOverview() {
+    camera.reset();
+    setFocused(false);
+  }
+  function selectTarget(target: SkyTarget, keepView = false) {
+    if (keepView) camera.freeze();
+    else camera.reset();
+    setSelected(target);
+    setSide('detail');
+    setFocused(false);
+  }
   function locate() {
+    camera.reset();
     if (
       selected.kind === 'group'
         ? above < selected.members.length
@@ -336,7 +365,7 @@ export default function SkyExplorer() {
           <div className="sky-map-toolbar">
             <div className="sky-selected-summary">
               <span className="eyebrow">
-                {`${kinds[selected.kind]} · ${focused ? '局部导览' : whole ? '全天星图' : '地平星图'}`}
+                {`${kinds[selected.kind]} · ${focused ? '局部导览' : camera.manual ? '自由星图' : whole ? '全天星图' : '地平星图'}`}
               </span>
               <strong>{selected.name}</strong>
               <span className="sky-selected-status">
@@ -363,13 +392,13 @@ export default function SkyExplorer() {
                 aria-pressed={whole}
                 onClick={() => {
                   setWhole((v) => !v);
-                  setFocused(false);
+                  resetOverview();
                 }}
               >
                 {whole ? '切换地平线' : '查看全天'}
               </button>
-              {focused ? (
-                <button onClick={() => setFocused(false)}>星图总览</button>
+              {focused || camera.manual ? (
+                <button onClick={resetOverview}>星图总览</button>
               ) : (
                 <button onClick={locate}>聚焦目标</button>
               )}
@@ -398,10 +427,14 @@ export default function SkyExplorer() {
             </div>
           )}
           <svg
-            className={focused ? 'sky-map is-focused' : 'sky-map'}
+            className={`sky-map ${focused ? 'is-focused' : ''} ${camera.manual ? 'is-zoomed' : ''} ${camera.dragging ? 'is-dragging' : ''}`}
             viewBox={viewBox}
+            ref={svgRef}
+            tabIndex={0}
             role="img"
-            aria-label="北上东左的仰视地平星图，可通过星空目录选择目标"
+            aria-label="北上东左的仰视地平星图；滚轮或加减键缩放、拖拽或方向键平移、Home 恢复总览，也可使用目录选择目标"
+            style={{ '--sky-marker-scale': markerScale } as CSSProperties}
+            {...camera.handlers}
           >
             <defs>
               <radialGradient id="sky-radial">
@@ -525,16 +558,17 @@ export default function SkyExplorer() {
                   cx={p.x}
                   cy={p.y}
                   r={
-                    active
+                    markerScale *
+                    (active
                       ? Math.max(3, (5.5 - star.mag) * 0.55)
-                      : Math.max(0.8, (5.5 - star.mag) * 0.48)
+                      : Math.max(0.8, (5.5 - star.mag) * 0.48))
                   }
                   opacity={
                     pos.altitude < 0
                       ? 0.25
                       : Math.min(1, 0.35 + (5.5 - star.mag) * 0.13)
                   }
-                  onClick={() => selectTarget(star)}
+                  onClick={() => selectTarget(star, true)}
                 >
                   <title>{`${star.name} · V ${star.mag.toFixed(2)}`}</title>
                 </circle>
@@ -571,10 +605,10 @@ export default function SkyExplorer() {
               return (
                 <g
                   key={galaxy.id}
-                  transform={`translate(${p.x} ${p.y})`}
+                  transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
                   className={active ? 'sky-galaxy selected' : 'sky-galaxy'}
                   opacity={position.altitude < 0 && !active ? 0.45 : 1}
-                  onClick={() => selectTarget(galaxy)}
+                  onClick={() => selectTarget(galaxy, true)}
                 >
                   <circle
                     r="11"
@@ -633,7 +667,7 @@ export default function SkyExplorer() {
                       }
                       x={p.x}
                       y={p.y - 10}
-                      onClick={() => selectTarget(group)}
+                      onClick={() => selectTarget(group, true)}
                     >
                       {group.name}
                     </text>
@@ -646,7 +680,7 @@ export default function SkyExplorer() {
                 const p = project(selectedPosition!, whole);
                 return (
                   <g
-                    transform={`translate(${p.x} ${p.y})`}
+                    transform={`translate(${p.x} ${p.y}) scale(${markerScale})`}
                     className="sky-focus-marker"
                   >
                     <circle r="10" />
@@ -660,6 +694,36 @@ export default function SkyExplorer() {
                 );
               })()}
           </svg>
+          <div
+            className="sky-zoom-controls"
+            aria-label="星图缩放控制"
+          >
+            <button
+              aria-label="缩小星图"
+              title="缩小（−）"
+              disabled={camera.isMin}
+              onClick={() => camera.zoomBy(1 / 1.35)}
+            >
+              <ZoomOut size={18} />
+            </button>
+            <output aria-label="星图缩放比例">{`${(600 / camera.viewport.size).toFixed(1)}×`}</output>
+            <button
+              aria-label="放大星图"
+              title="放大（+）"
+              disabled={camera.isMax}
+              onClick={() => camera.zoomBy(1.35)}
+            >
+              <ZoomIn size={18} />
+            </button>
+            <button
+              aria-label="适配星图总览"
+              title="适配总览（Home）"
+              disabled={camera.isMin && !focused}
+              onClick={resetOverview}
+            >
+              <Maximize2 size={17} />
+            </button>
+          </div>
           <div className="sky-quick-time">
             <span
               className="sky-quick-mode"
@@ -727,8 +791,8 @@ export default function SkyExplorer() {
             <Compass size={14} />
             <span>
               {focused
-                ? '局部放大 · 突出当前目标，星系符号不代表实际尺寸'
-                : `仰视：东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}
+                ? '局部放大 · 可继续滚轮或双指缩放、拖拽平移'
+                : `滚轮 / 双指缩放 · 拖拽平移 · 东左西右 · ${whole ? '虚线圈为地平线，外侧为地平线下方' : '外圈为几何地平线'} · 仅位置示意，不预测肉眼可见性`}
             </span>
           </div>
         </section>

@@ -332,3 +332,170 @@ test('sky workspace fits desktop and has explicit directory, focus, and time nav
     .click();
   await expect(page.getByRole('combobox')).toBeVisible();
 });
+
+test('sky chart freely zooms by wheel, buttons and keyboard and pans without selecting a star', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  const map = page.locator('.sky-map');
+  await expect(map).toBeVisible();
+  const read = async () =>
+    (await map.getAttribute('viewBox'))!.split(' ').map(Number);
+  const original = await read();
+  expect(original).toEqual([0, 0, 600, 600]);
+  const bounds = (await map.boundingBox())!;
+  const x = bounds.x + bounds.width / 2,
+    y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x + 45, y - 30);
+  await page.mouse.wheel(0, -90);
+  await expect.poll(async () => (await read())[2]).toBeLessThan(600);
+  const wheelZoom = await read();
+  const browserZoom = await page.evaluate(() => ({
+    dpr: devicePixelRatio,
+    scale: visualViewport?.scale,
+  }));
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -40);
+  await page.keyboard.up('Control');
+  await expect.poll(async () => (await read())[2]).toBeLessThan(wheelZoom[2]);
+  expect(
+    await page.evaluate(() => ({
+      dpr: devicePixelRatio,
+      scale: visualViewport?.scale,
+    })),
+  ).toEqual(browserZoom);
+  const trackpadZoom = await read();
+  await page.getByRole('button', { name: '放大星图', exact: true }).click();
+  await expect
+    .poll(async () => (await read())[2])
+    .toBeLessThan(trackpadZoom[2]);
+  const beforeDrag = await read();
+  const summary = await page
+    .locator('.sky-selected-summary strong')
+    .innerText();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 70, y + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await read())[0]).toBeLessThan(beforeDrag[0]);
+  await expect(page.locator('.sky-selected-summary strong')).toHaveText(
+    summary,
+  );
+  const panned = await read();
+  await map.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await read())[0]).toBeGreaterThan(panned[0]);
+  await page.keyboard.press('Equal');
+  await expect.poll(async () => (await read())[2]).toBeLessThan(panned[2]);
+  await page.keyboard.press('Home');
+  await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
+  await expect(
+    page.getByRole('button', { name: '缩小星图', exact: true }),
+  ).toBeDisabled();
+});
+
+test('zoomed sky markers remain clickable with the same viewport and full overview still works', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  await page.getByRole('button', { name: '星系', exact: true }).click();
+  await page.getByRole('textbox', { name: '搜索星空目标' }).fill('M31');
+  await page.getByRole('button', { name: /仙女座星系/ }).click();
+  await page.getByRole('button', { name: '查看全天', exact: true }).click();
+  await page.getByRole('button', { name: '在星图定位', exact: true }).click();
+  const map = page.locator('.sky-map');
+  await expect(map).not.toHaveAttribute('viewBox', '0 0 600 600');
+  await page.getByRole('button', { name: '放大星图', exact: true }).click();
+  const before = await map.getAttribute('viewBox');
+  const marker = page.locator('.sky-galaxy').filter({ hasText: '三角座星系' });
+  await expect(marker).toBeVisible();
+  const markerCenter = await marker.locator('ellipse').boundingBox();
+  expect(markerCenter).not.toBeNull();
+  await page.mouse.click(
+    markerCenter!.x + markerCenter!.width / 2,
+    markerCenter!.y + markerCenter!.height / 2,
+  );
+  await expect(
+    page.getByRole('heading', { name: '三角座星系', exact: true }),
+  ).toBeVisible();
+  await expect(map).toHaveAttribute('viewBox', before!);
+  await page.getByRole('button', { name: '适配星图总览', exact: true }).click();
+  await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
+});
+
+test('wheel at overview boundary and outside chart scrolls the page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).click();
+  const map = page.locator('.sky-map');
+  await expect(map).toBeVisible();
+  await page
+    .getByText('完整时间控制 · 日期、倍率与播放', { exact: true })
+    .click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const b = (await map.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.wheel(0, 220);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('button', { name: '放大星图', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const view = await map.getAttribute('viewBox');
+  await page.mouse.move(7, 200);
+  await page.mouse.wheel(0, 220);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect(map).toHaveAttribute('viewBox', view!);
+});
+
+test('mobile Chromium touch pinch and drag zoom the map without page scroll', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: '真实星空', exact: true }).tap();
+  const map = page.locator('.sky-map');
+  await expect(map).toBeVisible();
+  const b = (await map.boundingBox())!;
+  const x = Math.round(b.x + b.width / 2),
+    y = Math.round(b.y + b.height / 2);
+  const client = await context.newCDPSession(page);
+  const dispatch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    points: { x: number; y: number; id: number }[],
+  ) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const read = async () =>
+    (await map.getAttribute('viewBox'))!.split(' ').map(Number);
+  const beforeY = await page.evaluate(() => scrollY);
+  await dispatch('touchStart', [
+    { x: x - 40, y, id: 1 },
+    { x: x + 40, y, id: 2 },
+  ]);
+  for (let i = 1; i <= 6; i++)
+    await dispatch('touchMove', [
+      { x: x - 40 - i * 9, y, id: 1 },
+      { x: x + 40 + i * 9, y, id: 2 },
+    ]);
+  await dispatch('touchEnd', []);
+  await expect.poll(async () => (await read())[2]).toBeLessThan(500);
+  const pinched = await read();
+  await dispatch('touchStart', [{ x, y, id: 3 }]);
+  for (let i = 1; i <= 5; i++)
+    await dispatch('touchMove', [{ x: x + 10 * i, y: y + 4 * i, id: 3 }]);
+  await dispatch('touchEnd', []);
+  await expect.poll(async () => (await read())[0]).toBeLessThan(pinched[0]);
+  expect(await page.evaluate(() => scrollY)).toBe(beforeY);
+  await page.getByRole('button', { name: '适配星图总览', exact: true }).tap();
+  await expect(map).toHaveAttribute('viewBox', '0 0 600 600');
+  await context.close();
+});
